@@ -27,8 +27,8 @@ const FALLBACK = {
   schema: 1,
   name: "dsh-library-sources",
   updatedAt: null,
-  count: 8,
-  activeCount: 7,
+  count: 9,
+  activeCount: 8,
   sources: [
     { id: "nlc", name: "国家图书馆·民国地方文献", region: "全国", category: "民国文献", priority: 0, status: "active", adapter: "builtin:nlc", capabilities: ["search", "browse", "page-image", "ocr-text"], rightsNote: "仅在线浏览，不下载、不落盘。" },
     { id: "jiangsu", name: "江苏省古籍数字资源平台", region: "江苏", category: "古籍", priority: 1, status: "active", adapter: "builtin:js", capabilities: ["browse", "search", "page-image"], adapterNote: "古书籍影像，单册直链逐页看图", rightsNote: "仅在线阅读，不下载、不落盘。" },
@@ -59,15 +59,33 @@ const LOCAL_ADAPTERS = {
   "nlc-guji": { adapter: "builtin:gj", status: "active" },
 };
 
+// Older index snapshots spell Qinghai as `qinghai`; treat both as one source.
+const ID_ALIASES = { qinghai: "qinhai" };
+
 function withLocalAdapters(data) {
   if (!data || !Array.isArray(data.sources)) return data;
   const sources = data.sources.map((s) => {
-    const o = LOCAL_ADAPTERS[s.id];
+    const o = LOCAL_ADAPTERS[ID_ALIASES[s.id] || s.id];
     return o ? { ...s, adapter: o.adapter, status: o.status } : s;
   });
+  // The weekly index lives in a separate repo, so a source that only exists in
+  // this plugin (e.g. nlc-guji) is absent from it. Merge local entries instead
+  // of only overriding the ones already listed, otherwise the source silently
+  // disappears whenever the remote index loads successfully.
+  const present = new Set(sources.map((s) => s.id));
+  for (const [id, local] of Object.entries(LOCAL_ADAPTERS)) {
+    if (present.has(id)) continue;
+    const fallback = FALLBACK.sources.find((s) => s.id === id);
+    sources.push(fallback
+      ? { ...fallback, adapter: local.adapter, status: local.status }
+      : { id, name: id, region: "", category: "", priority: 9, status: local.status, adapter: local.adapter, capabilities: [] });
+  }
+  sources.sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9));
   const activeCount = sources.filter((s) => s.adapter && s.adapter !== "none").length;
-  return { ...data, sources, activeCount };
+  return { ...data, sources, activeCount, count: sources.length };
 }
+
+export { withLocalAdapters, LOCAL_ADAPTERS };
 
 function readDisk() {
   try {

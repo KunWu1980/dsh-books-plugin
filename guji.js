@@ -41,6 +41,11 @@ const memory = {
   pages: new Map(), // code -> last page number
 };
 
+/** Drop the oldest entry once a cache map grows past `limit`. */
+function keepBounded(map, limit = 200) {
+  if (map.size > limit) map.delete(map.keys().next().value);
+}
+
 async function get(url) {
   const r = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,image/*" },
@@ -68,6 +73,24 @@ function plain(html) {
 /** Same as plain(), but keeps CJK fragments joined (no space where tags were). */
 function tight(html) {
   return decodeEntities(String(html).replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * NLC catalogues often store a romanized title next to the Chinese one, e.g.
+ * "Shi ji 史記". Keep the Chinese form when both are present.
+ */
+function cleanTitle(raw) {
+  let t = tight(raw).replace(/\s*-->\s*/g, " ").trim();
+  if (t.includes("###")) {
+    const parts = t.split("###").map((x) => x.trim()).filter(Boolean);
+    t = parts.find((x) => /[\u4e00-\u9fff]/.test(x)) || parts[parts.length - 1] || t;
+  }
+  // "Shi ji 史記" -> "史記": drop a leading romanized chunk when a Chinese
+  // title follows it.
+  if (/^[A-Za-z][A-Za-z0-9 .'\-()]*\s+[\u4e00-\u9fff]/.test(t)) {
+    t = t.slice(t.search(/[\u4e00-\u9fff]/)).trim();
+  }
+  return t;
 }
 
 function listPageUrl(pageNo, word) {
@@ -119,7 +142,7 @@ function parseCard(rawBlock) {
     id: indexName + "|" + fid,
     indexName,
     fid,
-    title: titleMatch ? tight(titleMatch[1]) : "",
+    title: titleMatch ? cleanTitle(titleMatch[1]) : "",
     author: field("责任者"),
     publisher: field("出版者"),
     publishDate: field("出版发行项"),
@@ -198,7 +221,7 @@ async function volumeCode(bid, fallback) {
     /* fall back to the cover code */
   }
   if (!code) code = fallback || "";
-  if (code) memory.codes.set(bid, code);
+  if (code) { memory.codes.set(bid, code); keepBounded(memory.codes); }
   return code;
 }
 
@@ -237,7 +260,7 @@ async function detail(fid, indexName) {
   const data = {
     fid,
     indexName: indexName || INDEX_NAME,
-    title: inputVal("title") || plain((txt.match(/<div class="title">([\s\S]*?)<\/div>/) || [])[1] || ""),
+    title: cleanTitle(inputVal("title") || plain((txt.match(/<div class="title">([\s\S]*?)<\/div>/) || [])[1] || "")),
     author: inputVal("author") || label("责任者"),
     publication: label("出版发行项"),
     publisher: label("出版者"),
@@ -246,6 +269,7 @@ async function detail(fid, indexName) {
     volumes,
   };
   memory.detail.set(key, data);
+  keepBounded(memory.detail);
   return data;
 }
 
@@ -282,6 +306,7 @@ async function lastPage(prefix, code) {
   const at = (n) => imageUrl(prefix, code, n);
   if (!(await pageExists(at(1)))) {
     memory.pages.set(key, 0);
+    keepBounded(memory.pages);
     return 0;
   }
   let lo = 1;
@@ -297,6 +322,7 @@ async function lastPage(prefix, code) {
     else hi = mid;
   }
   memory.pages.set(key, lo);
+  keepBounded(memory.pages);
   return lo;
 }
 
@@ -319,8 +345,9 @@ export async function gjBookMeta(ref, volume = 1) {
     volumes: d.volumes.map((v, i) => ({ index: i + 1, label: v.label })),
     volume: idx + 1,
     // Anonymous access exposes the catalogue, metadata and the preview image
-    // set only; the full volume lives behind the reader's session token.
-    previewOnly: true,
+    // set only; full volumes live behind the reader's session token. A very
+    // short image run is the observable signal of a preview-only record.
+    previewOnly: total > 0 && total < 20,
   };
 }
 

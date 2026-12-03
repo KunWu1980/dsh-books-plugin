@@ -161,6 +161,7 @@
   "qhNoVolume": "No readable pages in this book yet.",
   "gjHint": "National Library of China · Chinese Ancient Books Resource (catalogue + preview images anonymously; full volumes need an NLC account)",
   "gjDisclaimer": "Data from the NLC Chinese Ancient Books Resource, online reading only; copyright belongs to the respective rights holders.",
+  "gjPreviewHint": "Anonymous access exposes only this book's preview images ({n} pages); full volumes need an NLC account.",
   "libSources": "Library sources",
   "libSourcesHint": "From the public-library index · updated {d}",
   "libSourceActive": "Readable",

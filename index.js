@@ -29,6 +29,10 @@ const EXTRACT_CACHE_DIR = path.join(homedir(), ".dsh", "books-plugin", "extract-
 const CONFIG_FILE = path.join(homedir(), ".dsh", "books-plugin", "config.json");
 const DEFAULT_LIB = path.join(homedir(), "Books");
 const SUPPORTED = [".txt", ".epub", ".pdf", ".azw3", ".mobi", ".azw", ".doc", ".docx"];
+// Hard caps for imported content: a book larger than this is almost certainly
+// a mistake (or an attempt to fill the disk through the HTTP import route).
+const MAX_IMPORT_BYTES = 512 * 1024 * 1024;
+const MAX_UPLOAD_FILES = 200;
 
 const inject = ["tools"];
 
@@ -141,6 +145,29 @@ function normalizeLibPath(input) {
 	return path.resolve(raw);
 }
 
+/**
+ * Guard the library location. A library may contain sub-folders and book
+ * files, but pointing it at an unrelated folder (Documents, Desktop, ...)
+ * would make "move existing books" relocate foreign files, so refuse that.
+ */
+function assertLibraryTarget(target, currentRoot) {
+	const t = path.resolve(target);
+	if (samePath(t, currentRoot) || samePath(t, DEFAULT_LIB)) return t;
+	if (existsSync(t)) {
+		let entries = [];
+		try {
+			entries = readdirSync(t, { withFileTypes: true });
+		} catch {
+			return t;
+		}
+		const foreign = entries.filter((e) => e.isFile() && !SUPPORTED.includes(path.extname(e.name).toLowerCase()));
+		if (foreign.length) {
+			throw new Error("Target folder already contains non-book files; choose an empty or dedicated folder");
+		}
+	}
+	return t;
+}
+
 function samePath(a, b) {
 	const pa = path.resolve(a);
 	const pb = path.resolve(b);
@@ -178,8 +205,9 @@ function moveLibrary(oldRoot, newRoot) {
 		for (const entry of entries) {
 			const full = path.join(dir, entry.name);
 			if (isInside(full, newRoot)) continue; // never walk into the destination if nested
+			if (entry.isSymbolicLink()) continue; // never follow links out of the library
 			if (entry.isDirectory()) walk(full);
-			else if (entry.isFile()) files.push(full);
+			else if (entry.isFile() && SUPPORTED.includes(path.extname(entry.name).toLowerCase())) files.push(full);
 		}
 	};
 	walk(oldRoot);
@@ -286,6 +314,7 @@ function scanLibrary(config) {
 		}
 		for (const entry of entries) {
 			const full = path.join(dir, entry.name);
+			if (entry.isSymbolicLink()) continue;
 			if (entry.isDirectory()) {
 				walk(full);
 			} else if (entry.isFile() && SUPPORTED.includes(path.extname(entry.name).toLowerCase())) {
@@ -407,6 +436,8 @@ function extractBook(config, id) {
 	const r = spawnSync(python, ["-u", EXTRACTOR, abs], {
 		encoding: "utf8",
 		maxBuffer: 128 * 1024 * 1024,
+		timeout: 120000,
+		killSignal: "SIGKILL",
 		windowsHide: true,
 		env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
 	});
@@ -422,6 +453,8 @@ function extractBook(config, id) {
 	}
 	result.id = id;
 	extractCache.set(cacheKey, result);
+	// Keep the in-memory layer bounded; the disk cache is the durable one.
+	if (extractCache.size > 24) extractCache.delete(extractCache.keys().next().value);
 	try {
 		mkdirSync(path.dirname(cacheFile), { recursive: true });
 		writeFileSync(cacheFile, JSON.stringify(result), "utf8");
@@ -483,6 +516,8 @@ function renderPage(config, id, pageNo, zoom) {
 	const r = spawnSync(python, ["-u", RENDERER, abs, String(p), out, String(z)], {
 		encoding: "utf8",
 		maxBuffer: 16 * 1024 * 1024,
+		timeout: 60000,
+		killSignal: "SIGKILL",
 		windowsHide: true,
 		env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
 	});
@@ -503,8 +538,17 @@ function importPaths(state, paths) {
 		if (!src) continue;
 		try {
 			const abs = path.resolve(src);
-			if (!existsSync(abs) || !statSync(abs).isFile()) {
+			if (!existsSync(abs)) {
 				failed.push({ path: src, error: "Not a file" });
+				continue;
+			}
+			const srcStat = statSync(abs);
+			if (!srcStat.isFile()) {
+				failed.push({ path: src, error: "Not a file" });
+				continue;
+			}
+			if (srcStat.size > MAX_IMPORT_BYTES) {
+				failed.push({ path: src, error: "File too large" });
 				continue;
 			}
 			if (!SUPPORTED.includes(path.extname(abs).toLowerCase())) {
@@ -627,6 +671,29 @@ function jsonResponse(value, status = 200) {
 	});
 }
 
+/**
+ * Reject cross-site writes. Browsers hide responses from CSRF, but a plain
+ * multipart/form-data POST is a "simple request" and still reaches the host,
+ * so origin/site checks are the only thing standing between a random page and
+ * the library folder. Desktop shells (app://, file://) are allowed through;
+ * only HTTP(S) origins can be cross-site here.
+ */
+function allowedOrigin(request) {
+	const origin = request.headers.get("origin");
+	if (origin) {
+		try {
+			const o = new URL(origin);
+			if (o.protocol !== "http:" && o.protocol !== "https:") return true;
+			return o.host === new URL(request.url).host;
+		} catch {
+			return true;
+		}
+	}
+	const site = request.headers.get("sec-fetch-site");
+	if (site && site !== "same-origin" && site !== "same-site" && site !== "none") return false;
+	return true;
+}
+
 async function handleApi(request, state) {
 	const url = new URL(request.url);
 	const p = url.pathname;
@@ -680,6 +747,7 @@ async function handleApi(request, state) {
 		}
 	}
 	if (p === "/api/books/progress" && method === "POST") {
+		if (!allowedOrigin(request)) return jsonResponse({ ok: false, error: "Cross-origin request rejected" }, 403);
 		let body;
 		try {
 			body = await request.json();
@@ -695,6 +763,12 @@ async function handleApi(request, state) {
 		const entry = normalizeProgress(body);
 		const map = { ...(config.progress && typeof config.progress === "object" ? config.progress : {}) };
 		map[id] = entry;
+		// Bound the progress table: drop the oldest entries once it grows.
+		const keys = Object.keys(map);
+		if (keys.length > 2000) {
+			keys.sort((a, b) => Number(map[a]?.updatedAt || 0) - Number(map[b]?.updatedAt || 0));
+			for (const k of keys.slice(0, keys.length - 2000)) delete map[k];
+		}
 		state.applyConfig({ progress: map }, false);
 		return jsonResponse({ ok: true, progress: entry });
 	}
@@ -732,6 +806,7 @@ async function handleApi(request, state) {
 		return jsonResponse(categoriesResponse(config));
 	}
 	if (p === "/api/books/categories" && method === "POST") {
+		if (!allowedOrigin(request)) return jsonResponse({ ok: false, error: "Cross-origin request rejected" }, 403);
 		let body;
 		try {
 			body = await request.json();
@@ -753,6 +828,7 @@ async function handleApi(request, state) {
 		});
 	}
 	if (p === "/api/books/config" && method === "POST") {
+		if (!allowedOrigin(request)) return jsonResponse({ ok: false, error: "Cross-origin request rejected" }, 403);
 		let body;
 		try {
 			body = await request.json();
@@ -769,7 +845,8 @@ async function handleApi(request, state) {
 			// Per-book overrides, e.g. { bookTypography: { <id>: typography } }.
 			const cur = state.getConfig();
 			const map = cur.bookTypography && typeof cur.bookTypography === "object" ? { ...cur.bookTypography } : {};
-			for (const [bid, value] of Object.entries(body.bookTypography)) {
+			// Cap the override table so a caller cannot grow config.json without bound.
+			for (const [bid, value] of Object.entries(body.bookTypography).slice(0, 500)) {
 				if (value === null) delete map[bid];
 				else map[bid] = normalizeTypography(value);
 			}
@@ -777,9 +854,13 @@ async function handleApi(request, state) {
 		}
 		let moveResult = null;
 		if (body?.reset || body?.libraryPath) {
-			const target = body?.reset ? DEFAULT_LIB : normalizeLibPath(body?.libraryPath);
-			const move = body?.move !== false;
-			moveResult = state.applyConfig({ libraryPath: target }, move);
+			try {
+				const target = body?.reset ? DEFAULT_LIB : normalizeLibPath(body?.libraryPath);
+				const move = body?.move !== false;
+				moveResult = state.applyConfig({ libraryPath: target }, move);
+			} catch (e) {
+				return jsonResponse({ ok: false, error: String(e?.message || e) }, 400);
+			}
 		}
 		const updated = state.getConfig();
 		return jsonResponse({
@@ -791,6 +872,7 @@ async function handleApi(request, state) {
 		});
 	}
 	if (p === "/api/books/import" && method === "POST") {
+		if (!allowedOrigin(request)) return jsonResponse({ ok: false, error: "Cross-origin request rejected" }, 403);
 		const contentType = request.headers.get("content-type") || "";
 		try {
 			if (contentType.includes("application/json")) {
@@ -804,8 +886,25 @@ async function handleApi(request, state) {
 			const added = [];
 			const failed = [];
 			const unhide = new Set();
+			let totalBytes = 0;
+			let fileCount = 0;
 			for (const [name, value] of form.entries()) {
 				if (typeof value === "string") continue;
+				fileCount += 1;
+				if (fileCount > MAX_UPLOAD_FILES) {
+					failed.push({ path: name, error: "Too many files" });
+					break;
+				}
+				const declared = Number(value.size || 0);
+				if (declared > MAX_IMPORT_BYTES) {
+					failed.push({ path: name, error: "File too large" });
+					continue;
+				}
+				totalBytes += declared;
+				if (totalBytes > MAX_IMPORT_BYTES * 2) {
+					failed.push({ path: name, error: "Upload quota exceeded" });
+					break;
+				}
 				try {
 					const buf = Buffer.from(await value.arrayBuffer());
 					const fileName = path.basename(value.name || name || "book.bin");
@@ -831,6 +930,7 @@ async function handleApi(request, state) {
 		}
 	}
 	if (p === "/api/books/delete" && method === "POST") {
+		if (!allowedOrigin(request)) return jsonResponse({ ok: false, error: "Cross-origin request rejected" }, 403);
 		let body;
 		try {
 			body = await request.json();
@@ -1158,6 +1258,7 @@ export function apply(ctx) {
 		applyConfig(patch, move) {
 			const oldRoot = libRoot(config);
 			const target = patch.libraryPath ? normalizeLibPath(patch.libraryPath) : oldRoot;
+			if (patch.libraryPath) assertLibraryTarget(target, oldRoot);
 			let moveResult = null;
 			if (move && !samePath(oldRoot, target)) moveResult = moveLibrary(oldRoot, target);
 			config = writeConfig({ ...patch, libraryPath: target });
@@ -1179,7 +1280,7 @@ export function apply(ctx) {
 			if (registered || stopped) return true;
 			const connection = ctx.get("connection");
 			if (!connection?.fetch?.register) return false;
-			const routes = ["bootstrap", "status", "list", "read", "page", "config", "import", "categories", "delete", "progress", "search", "sources", "nlc/catalog", "nlc/search", "nlc/meta", "nlc/page", "nlc/image", "gd/catalog", "gd/search", "gd/meta", "gd/page", "sx/catalog", "sx/search", "sx/meta", "sx/page", "sx/image", "js/catalog", "js/search", "js/meta", "js/page", "js/image", "hn/catalog", "hn/search", "hn/meta", "hn/page", "hn/image", "bt/catalog", "bt/search", "bt/meta", "bt/page", "bt/image", "qh/catalog", "qh/search", "qh/meta", "qh/page", "qh/image"].map((name) =>
+			const routes = ["bootstrap", "status", "list", "read", "page", "config", "import", "categories", "delete", "progress", "search", "sources", "nlc/catalog", "nlc/search", "nlc/meta", "nlc/page", "nlc/image", "gd/catalog", "gd/search", "gd/meta", "gd/page", "sx/catalog", "sx/search", "sx/meta", "sx/page", "sx/image", "js/catalog", "js/search", "js/meta", "js/page", "js/image", "hn/catalog", "hn/search", "hn/meta", "hn/page", "hn/image", "bt/catalog", "bt/search", "bt/meta", "bt/page", "bt/image", "qh/catalog", "qh/search", "qh/meta", "qh/page", "qh/image", "gj/catalog", "gj/search", "gj/meta", "gj/page", "gj/image"].map((name) =>
 				connection.fetch.register({
 					path: "/api/books/" + name,
 					methods: ["GET", "POST"],

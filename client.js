@@ -570,31 +570,31 @@ window.__ModuleLoader__.load({
       React.useEffect(() => { void loadSources(false); }, [loadSources]);
 
       // ---- Online reading functions (source-aware: nlc = images, gd = text, sx = images) ----
-      const isGd = () => libSourceId === 'guangdong' || String(libSourceId).startsWith('gd');
-      const isSx = () => libSourceId === 'shaanxi' || String(libSourceId).startsWith('sx');
-      const isJs = () => libSourceId === 'jiangsu' || String(libSourceId).startsWith('js');
-      const isHn = () => libSourceId === 'hunan' || String(libSourceId).startsWith('hn');
-      const isBt = () => libSourceId === 'baotu' || String(libSourceId).startsWith('bt');
-      const isQh = () => libSourceId === 'qinhai' || libSourceId === 'qinghai' || String(libSourceId).startsWith('qh');
-      const isGj = () => libSourceId === 'nlc-guji' || String(libSourceId).startsWith('gj');
+      const isGd = (sid = libSourceId) => sid === 'guangdong' || String(sid).startsWith('gd');
+      const isSx = (sid = libSourceId) => sid === 'shaanxi' || String(sid).startsWith('sx');
+      const isJs = (sid = libSourceId) => sid === 'jiangsu' || String(sid).startsWith('js');
+      const isHn = (sid = libSourceId) => sid === 'hunan' || String(sid).startsWith('hn');
+      const isBt = (sid = libSourceId) => sid === 'baotu' || String(sid).startsWith('bt');
+      const isQh = (sid = libSourceId) => sid === 'qinhai' || sid === 'qinghai' || String(sid).startsWith('qh');
+      const isGj = (sid = libSourceId) => sid === 'nlc-guji' || String(sid).startsWith('gj');
 
       const nlcCatalog = React.useCallback(async (sourceOverride) => {
         setNlcLoading(true); setNlcStatus('loading'); setNlcBook(null);
         try {
           const sid = sourceOverride || libSourceId;
-          const data = isGd()
+          const data = isGd(sid)
             ? await api('gd/catalog?page=1&rows=100')
-            : isSx()
+            : isSx(sid)
               ? await api('sx/catalog?page=1&rows=100')
-              : isJs()
+              : isJs(sid)
                 ? await api('js/catalog?page=1&rows=30')
-                : isHn()
+                : isHn(sid)
                   ? await api('hn/catalog?page=1&rows=30')
-                  : isBt()
+                  : isBt(sid)
                     ? await api('bt/catalog?page=1&rows=50')
-                    : isQh()
+                    : isQh(sid)
                       ? await api('qh/catalog?page=1&rows=30')
-                      : isGj()
+                      : isGj(sid)
                         ? await api('gj/catalog?page=1&rows=30')
                         : await api('nlc/catalog?page=1&rows=30');
           setNlcList(data.books || []); setNlcTotal(data.total || 0); setNlcStatus('idle');
@@ -656,6 +656,7 @@ window.__ModuleLoader__.load({
             author: data.author || '',
             pageCount: data.pageCount || 1,
             identifier: data.identifier || '',
+            previewOnly: Boolean(data.previewOnly),
           });
           setNlcPageNo(1);
           setNlcStatus('idle');
@@ -1172,6 +1173,8 @@ window.__ModuleLoader__.load({
                     h('span', { className: 'books-page-label' }, t('nlcPageOf').replace('{n}', nlcPageNo).replace('{total}', nlcBook.pageCount)),
                     h('button', { className: 'books-btn', disabled: nlcPageNo >= nlcBook.pageCount || nlcPageLoading, onClick: () => void nlcLoadPage(nlcPageNo + 1) }, t('nextPage') + ' ›'),
                   ),
+                  nlcBook.previewOnly && h('div', { className: 'books-hint' },
+                    t('gjPreviewHint').replace('{n}', String(nlcBook.pageCount))),
                   nlcPageLoading && h('div', { className: 'books-loading' }, t('nlcLoading')),
                   nlcPageData && (nlcPageData.filePath || isHn()) && h('img', {
                     className: 'books-nlc-page-img',

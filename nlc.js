@@ -153,6 +153,7 @@ export async function nlcBookMeta(sourceId, volume) {
     parts: list.length,
   };
   metaCache.set(key, { at: Date.now(), value });
+  if (metaCache.size > 200) metaCache.delete(metaCache.keys().next().value);
   return value;
 }
 

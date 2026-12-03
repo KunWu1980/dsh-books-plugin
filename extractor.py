@@ -354,8 +354,20 @@ def _doc_via_word(path):
         word = win32com.client.DispatchEx("Word.Application")
         word.Visible = False
         word.DisplayAlerts = 0
+        # Never let an untrusted .doc's auto-macros run: AutomationSecurity=3 is
+        # msoAutomationSecurityForceDisable. COM automation otherwise inherits
+        # the user's Word macro settings, which may allow AutoOpen to execute.
+        try:
+            word.AutomationSecurity = 3
+        except Exception:
+            pass
+        try:
+            word.Options.UpdateLinksAtOpen = False
+        except Exception:
+            pass
         doc = word.Documents.Open(os.path.abspath(path), ReadOnly=True,
-                                  AddToRecentFiles=False, Visible=False)
+                                  AddToRecentFiles=False, Visible=False,
+                                  ConfirmConversions=False, UpdateLinks=0)
         text = doc.Content.Text or ""
         title = ""
         author = ""
