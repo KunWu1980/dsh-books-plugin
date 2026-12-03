@@ -5,7 +5,7 @@
  * registers exact /api/books/* Fetch routes for the browser panel, and
  * registers agent tools so the model can read the same library.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, statSync, renameSync, rmdirSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
@@ -273,6 +273,178 @@ function findPython(configured) {
 	}
 	return "python";
 }
+
+// ---------------------------------------------------------------------------
+// Read-aloud (TTS).
+//
+// Synthesis is delegated to edge-tts (github.com/rany2/edge-tts, MIT), which
+// speaks through Microsoft Edge's neural voices. It rides on the Python the
+// extractor already needs, so no extra runtime is shipped. Audio is cached on
+// disk by (text, voice, rate) and the client falls back to the browser's Web
+// Speech API whenever the host cannot synthesise.
+// ---------------------------------------------------------------------------
+const TTS_CACHE_DIR = path.join(homedir(), ".dsh", "books-plugin", "tts-cache");
+const TTS_CACHE_LIMIT = 400;
+const TTS_MAX_CHARS = 3000;
+const TTS_DEFAULT = { voice: "zh-CN-XiaoxiaoNeural", rate: 0, pitch: 0, engine: "auto" };
+const TTS_VOICES = [
+	{ id: "zh-CN-XiaoxiaoNeural", name: "晓晓", lang: "zh-CN", gender: "女", note: "温暖自然，适合小说" },
+	{ id: "zh-CN-XiaoyiNeural", name: "晓伊", lang: "zh-CN", gender: "女", note: "活泼，适合轻松读物" },
+	{ id: "zh-CN-YunxiNeural", name: "云希", lang: "zh-CN", gender: "男", note: "清朗，适合叙述" },
+	{ id: "zh-CN-YunjianNeural", name: "云健", lang: "zh-CN", gender: "男", note: "浑厚，适合纪实" },
+	{ id: "zh-CN-YunyangNeural", name: "云扬", lang: "zh-CN", gender: "男", note: "新闻播报风格" },
+	{ id: "zh-CN-liaoning-XiaobeiNeural", name: "晓北", lang: "zh-CN", gender: "女", note: "东北方言" },
+	{ id: "zh-CN-shaanxi-XiaoniNeural", name: "晓妮", lang: "zh-CN", gender: "女", note: "陕西方言" },
+	{ id: "zh-TW-HsiaoChenNeural", name: "曉臻", lang: "zh-TW", gender: "女", note: "台湾国语" },
+	{ id: "en-US-AriaNeural", name: "Aria", lang: "en-US", gender: "女", note: "English" },
+	{ id: "en-US-GuyNeural", name: "Guy", lang: "en-US", gender: "男", note: "English" },
+];
+
+function normalizeTts(input) {
+	const src = typeof input === "object" && input !== null ? input : {};
+	const voice = TTS_VOICES.some((v) => v.id === src.voice) ? String(src.voice) : TTS_DEFAULT.voice;
+	const engine = ["auto", "host", "browser"].includes(String(src.engine)) ? String(src.engine) : TTS_DEFAULT.engine;
+	return {
+		voice,
+		rate: Math.round(clampNumber(src.rate, -50, 100, TTS_DEFAULT.rate)),
+		pitch: Math.round(clampNumber(src.pitch, -50, 50, TTS_DEFAULT.pitch)),
+		engine,
+	};
+}
+
+function readTts(config) {
+	return normalizeTts(config?.tts);
+}
+
+function ttsRateArg(rate) {
+	const n = Math.round(clampNumber(rate, -50, 100, 0));
+	return (n >= 0 ? "+" : "") + n + "%";
+}
+
+function ttsPitchArg(pitch) {
+	const n = Math.round(clampNumber(pitch, -50, 50, 0));
+	return (n >= 0 ? "+" : "") + n + "Hz";
+}
+
+/** Trim control characters and cap length so one request cannot flood the cache. */
+function normalizeTtsText(text) {
+	const clean = String(text || "")
+		.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	if (!clean) throw new Error("Empty text");
+	return clean.slice(0, TTS_MAX_CHARS);
+}
+
+let ttsProbe = { at: 0, ok: false, version: "", python: "" };
+
+/** Whether edge-tts is importable by the Python this plugin already uses. */
+function probeTts(config, force) {
+	const python = findPython(config?.python);
+	if (!force && ttsProbe.python === python && Date.now() - ttsProbe.at < 5 * 60 * 1000) {
+		return Promise.resolve(ttsProbe);
+	}
+	return new Promise((resolve) => {
+		let done = false;
+		let out = "";
+		const finish = (value) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			ttsProbe = { at: Date.now(), python, ...value };
+			resolve(ttsProbe);
+		};
+		const child = spawn(python, ["-c", "import edge_tts,sys;sys.stdout.write(edge_tts.__version__)"], { windowsHide: true });
+		const timer = setTimeout(() => {
+			try { child.kill(); } catch { /* already gone */ }
+			finish({ ok: false, version: "" });
+		}, 15000);
+		child.stdout.on("data", (chunk) => { out += chunk; });
+		child.on("error", () => finish({ ok: false, version: "" }));
+		child.on("close", (code) => finish({ ok: code === 0, version: out.trim() }));
+	});
+}
+
+function pruneTtsCache() {
+	let entries = [];
+	try {
+		entries = readdirSync(TTS_CACHE_DIR)
+			.filter((name) => name.endsWith(".mp3"))
+			.map((name) => {
+				const full = path.join(TTS_CACHE_DIR, name);
+				try { return { full, at: statSync(full).mtimeMs }; } catch { return null; }
+			})
+			.filter(Boolean)
+			.sort((a, b) => b.at - a.at);
+	} catch {
+		return;
+	}
+	for (const entry of entries.slice(TTS_CACHE_LIMIT)) {
+		try { unlinkSync(entry.full); } catch { /* locked */ }
+	}
+}
+
+/** Spawn edge-tts, wait for the file, and fail loudly with its stderr. */
+function runTts(python, args, timeoutMs) {
+	return new Promise((resolve, reject) => {
+		let stderr = "";
+		let done = false;
+		const child = spawn(python, args, { windowsHide: true });
+		const timer = setTimeout(() => {
+			if (done) return;
+			done = true;
+			try { child.kill(); } catch { /* already gone */ }
+			reject(new Error("TTS timed out"));
+		}, timeoutMs);
+		child.stderr.on("data", (chunk) => { stderr += chunk; });
+		child.on("error", (e) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			reject(e);
+		});
+		child.on("close", (code) => {
+			if (done) return;
+			done = true;
+			clearTimeout(timer);
+			if (code === 0) resolve();
+			else reject(new Error(stderr.trim().slice(-300) || ("edge-tts exited with " + code)));
+		});
+	});
+}
+
+async function synthesizeTts(config, text, voice, rate, pitch) {
+	const clean = normalizeTtsText(text);
+	const chosen = TTS_VOICES.some((v) => v.id === voice) ? voice : TTS_DEFAULT.voice;
+	const key = createHash("sha1").update(chosen + "|" + rate + "|" + pitch + "|" + clean).digest("hex");
+	const file = path.join(TTS_CACHE_DIR, key + ".mp3");
+	if (existsSync(file)) {
+		try {
+			if (statSync(file).size > 512) return file;
+		} catch { /* rebuild below */ }
+	}
+	mkdirSync(TTS_CACHE_DIR, { recursive: true });
+	const tmp = file + "." + process.pid + "." + Math.random().toString(36).slice(2) + ".tmp";
+	const python = findPython(config?.python);
+	await runTts(python, [
+		"-m", "edge_tts",
+		"--voice", chosen,
+		"--rate", ttsRateArg(rate),
+		"--pitch", ttsPitchArg(pitch),
+		"--text", clean,
+		"--write-media", tmp,
+	], 60000);
+	try {
+		if (!existsSync(tmp) || statSync(tmp).size <= 512) throw new Error("TTS produced no audio");
+		renameSync(tmp, file);
+	} catch (e) {
+		try { unlinkSync(tmp); } catch { /* nothing to clean */ }
+		throw e;
+	}
+	pruneTtsCache();
+	return file;
+}
+
 
 function encodeId(root, absPath) {
 	const rel = path.relative(root, absPath).split(path.sep).join("/");
@@ -718,6 +890,7 @@ async function handleApi(request, state) {
 			})),
 			categories: view.categories,
 			typography: readTypography(config),
+			tts: readTts(config),
 		});
 	}
 	if (p === "/api/books/status" && method === "GET") {
@@ -727,6 +900,60 @@ async function handleApi(request, state) {
 			isCustom: !samePath(libraryPath, DEFAULT_LIB),
 			python: findPython(config.python), books: scanLibrary(config).length,
 		});
+	}
+	if (p === "/api/books/tts/voices" && method === "GET") {
+		const probe = await probeTts(config);
+		return jsonResponse({
+			ok: true,
+			available: probe.ok,
+			engine: "edge-tts",
+			version: probe.version,
+			voices: TTS_VOICES,
+			defaults: readTts(config),
+		});
+	}
+	if (p === "/api/books/tts" && (method === "GET" || method === "POST")) {
+		if (method === "POST" && !allowedOrigin(request)) return jsonResponse({ ok: false, error: "Cross-origin request rejected" }, 403);
+		let text = "";
+		let voice = "";
+		let rate = 0;
+		let pitch = 0;
+		if (method === "POST") {
+			try {
+				const body = await request.json();
+				text = String(body?.text || "");
+				voice = String(body?.voice || "");
+				rate = body?.rate ?? 0;
+				pitch = body?.pitch ?? 0;
+			} catch {
+				return jsonResponse({ ok: false, error: "Invalid JSON" }, 400);
+			}
+		} else {
+			text = url.searchParams.get("text") || "";
+			voice = url.searchParams.get("voice") || "";
+			rate = url.searchParams.get("rate") ?? 0;
+			pitch = url.searchParams.get("pitch") ?? 0;
+		}
+		if (!text.trim()) return jsonResponse({ ok: false, error: "Empty text" }, 400);
+		if (text.length > TTS_MAX_CHARS) return jsonResponse({ ok: false, error: "Text too long" }, 413);
+		const probe = await probeTts(config);
+		if (!probe.ok) {
+			return jsonResponse({ ok: false, error: "edge-tts is not installed for this Python", fallback: "browser" }, 501);
+		}
+		try {
+			const file = await synthesizeTts(config, text, voice, rate, pitch);
+			const bytes = readFileSync(file);
+			return new Response(bytes, {
+				status: 200,
+				headers: {
+					"content-type": "audio/mpeg",
+					"cache-control": "private, max-age=86400",
+					"content-length": String(bytes.length),
+				},
+			});
+		} catch (e) {
+			return jsonResponse({ ok: false, error: String(e?.message || e) }, 500);
+		}
 	}
 	if (p === "/api/books/list" && method === "GET") {
 		return jsonResponse({ ok: true, books: scanLibrary(config), libraryPath: libRoot(config), defaultLibraryPath: DEFAULT_LIB });
@@ -841,6 +1068,9 @@ async function handleApi(request, state) {
 		if (body?.typography) {
 			state.applyConfig({ typography: normalizeTypography(body.typography) }, false);
 		}
+		if (body?.tts) {
+			state.applyConfig({ tts: normalizeTts(body.tts) }, false);
+		}
 		if (body?.bookTypography && typeof body.bookTypography === "object") {
 			// Per-book overrides, e.g. { bookTypography: { <id>: typography } }.
 			const cur = state.getConfig();
@@ -869,6 +1099,7 @@ async function handleApi(request, state) {
 			books: moveResult ? scanLibrary(updated) : undefined,
 			move: moveResult,
 			typography: readTypography(updated),
+			tts: readTts(updated),
 		});
 	}
 	if (p === "/api/books/import" && method === "POST") {
@@ -1280,7 +1511,7 @@ export function apply(ctx) {
 			if (registered || stopped) return true;
 			const connection = ctx.get("connection");
 			if (!connection?.fetch?.register) return false;
-			const routes = ["bootstrap", "status", "list", "read", "page", "config", "import", "categories", "delete", "progress", "search", "sources", "nlc/catalog", "nlc/search", "nlc/meta", "nlc/page", "nlc/image", "gd/catalog", "gd/search", "gd/meta", "gd/page", "sx/catalog", "sx/search", "sx/meta", "sx/page", "sx/image", "js/catalog", "js/search", "js/meta", "js/page", "js/image", "hn/catalog", "hn/search", "hn/meta", "hn/page", "hn/image", "bt/catalog", "bt/search", "bt/meta", "bt/page", "bt/image", "qh/catalog", "qh/search", "qh/meta", "qh/page", "qh/image", "gj/catalog", "gj/search", "gj/meta", "gj/page", "gj/image"].map((name) =>
+			const routes = ["bootstrap", "status", "list", "read", "page", "config", "import", "categories", "delete", "progress", "search", "sources", "tts", "tts/voices", "nlc/catalog", "nlc/search", "nlc/meta", "nlc/page", "nlc/image", "gd/catalog", "gd/search", "gd/meta", "gd/page", "sx/catalog", "sx/search", "sx/meta", "sx/page", "sx/image", "js/catalog", "js/search", "js/meta", "js/page", "js/image", "hn/catalog", "hn/search", "hn/meta", "hn/page", "hn/image", "bt/catalog", "bt/search", "bt/meta", "bt/page", "bt/image", "qh/catalog", "qh/search", "qh/meta", "qh/page", "qh/image", "gj/catalog", "gj/search", "gj/meta", "gj/page", "gj/image"].map((name) =>
 				connection.fetch.register({
 					path: "/api/books/" + name,
 					methods: ["GET", "POST"],

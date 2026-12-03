@@ -27,6 +27,10 @@ test("host registers every route a built-in adapter needs", () => {
     assert.ok(names.includes(`${ns}/catalog`), `missing route ${ns}/catalog`);
   }
   assert.equal(new Set(names).size, names.length, "duplicate route registrations");
+
+  // Read-aloud: the panel posts text to /tts and lists voices from /tts/voices.
+  assert.ok(m[1].includes('"tts"'), "missing route tts");
+  assert.ok(names.includes("tts/voices"), "missing route tts/voices");
 });
 
 test("remote index does not drop plugin-only sources", () => {

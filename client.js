@@ -97,6 +97,11 @@ window.__ModuleLoader__.load({
       libSourceHealthy: '可访问', libSourceDown: '暂不可访问', libSourceOrigin: '索引来源：{n}',
       libSourceRefresh: '刷新源', libSourceNoAdapter: '此馆尚未配置阅读适配器，敬请期待。',
       libSourceFlagged: '需关注（连续 {n} 次巡检失败）', libSourceHealth: '巡检 {n}',
+      // Read aloud
+      ttsRead: '朗读', ttsPause: '暂停', ttsResume: '继续', ttsStop: '停止',
+      ttsVoice: '音色', ttsSpeed: '语速', ttsLoading: '合成中…',
+      ttsBrowser: '浏览器语音（未安装 edge-tts）', ttsHost: 'edge-tts 神经语音',
+      ttsEngine: '引擎', ttsEngineAuto: '自动（优先 edge-tts）', ttsEngineBrowser: '浏览器本地语音',
     };
     const en = {
       meta: { title: 'Books', description: 'Read and manage your book library inside DeepSeek Harness' },
@@ -188,6 +193,11 @@ window.__ModuleLoader__.load({
       libSourceHealthy: 'Online', libSourceDown: 'Unavailable', libSourceOrigin: 'Index source: {n}',
       libSourceRefresh: 'Refresh sources', libSourceNoAdapter: 'No reading adapter for this library yet. Stay tuned.',
       libSourceFlagged: 'Needs attention ({n} consecutive probe failures)', libSourceHealth: 'Probe {n}',
+      // Read aloud
+      ttsRead: 'Read aloud', ttsPause: 'Pause', ttsResume: 'Resume', ttsStop: 'Stop',
+      ttsVoice: 'Voice', ttsSpeed: 'Speed', ttsLoading: 'Synthesising…',
+      ttsBrowser: 'Browser voice (edge-tts not installed)', ttsHost: 'edge-tts neural voice',
+      ttsEngine: 'Engine', ttsEngineAuto: 'Auto (edge-tts first)', ttsEngineBrowser: 'Browser (local)',
     };
 
     const C = {
@@ -267,6 +277,12 @@ window.__ModuleLoader__.load({
       .books-text h2{font-size:1.08em;font-weight:600;margin:1.5em 0 .6em;}
       .books-typo-bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
       .books-typo-info{font-size:12px;color:${C.faint};}
+      .books-tts-bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
+      .books-tts-label{font-size:12px;color:${C.muted};}
+      .books-tts-value{font-size:12px;color:${C.muted};min-width:38px;text-align:right;}
+      .books-tts-hint{font-size:11px;color:${C.faint};}
+      .books-tts-range{width:110px;accent-color:${C.brand};}
+      .books-tts-active{background:rgba(64,128,255,.15);border-radius:4px;box-shadow:inset 3px 0 0 ${C.brand};}
       .books-typo-panel{border:1px solid ${C.border};background:${C.layer1};border-radius:8px;padding:12px;margin-bottom:14px;}
       .books-typo-row{display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap;}
       .books-typo-label{font-size:12px;color:${C.muted};min-width:96px;}
@@ -359,6 +375,8 @@ window.__ModuleLoader__.load({
       system: 'inherit',
     };
     const TYPO_DEFAULT = { preset: 'gov', lines: 22, chars: 28, lineHeight: 1.75, font: 'fangsong', indent: true, justify: true, theme: 'auto' };
+    // Read-aloud defaults mirror the host's edge-tts settings.
+    const TTS_DEFAULT = { voice: 'zh-CN-XiaoxiaoNeural', rate: 0, pitch: 0, engine: 'auto' };
 
     // Reading colour palettes. Each is a set of inline CSS values applied to
     // the reading surface only (never the shelf). "auto" uses the host theme
@@ -533,6 +551,15 @@ window.__ModuleLoader__.load({
       const [libSources, setLibSources] = React.useState([]);
       const [libSourceId, setLibSourceId] = React.useState('nlc');
       const [libSourceMeta, setLibSourceMeta] = React.useState({ updatedAt: null, origin: null });
+      // Read-aloud: host edge-tts audio, with the browser's Web Speech as fallback.
+      const [tts, setTts] = React.useState(TTS_DEFAULT);
+      const [ttsVoices, setTtsVoices] = React.useState([]);
+      const [ttsAvailable, setTtsAvailable] = React.useState(false);
+      const [speaking, setSpeaking] = React.useState(false);
+      const [speechPaused, setSpeechPaused] = React.useState(false);
+      const [speechPos, setSpeechPos] = React.useState(null); // { chapter, para }
+      const [ttsBusy, setTtsBusy] = React.useState(false);
+      const speechRef = React.useRef({ token: 0, audio: null, utter: null, urls: new Map(), speakAt: null });
 
       const loadList = React.useCallback(async () => {
         setStatus('loading');
@@ -546,6 +573,7 @@ window.__ModuleLoader__.load({
           setBooks(data.books || []);
           setCategories(data.categories || []);
           if (data.typography) setTypo({ ...TYPO_DEFAULT, ...data.typography });
+          if (data.tts) setTts({ ...TTS_DEFAULT, ...data.tts });
           setStatus('idle');
         } catch (e) {
           setErrorText(String(e && e.message || e));
@@ -554,6 +582,33 @@ window.__ModuleLoader__.load({
       }, []);
 
       React.useEffect(() => { void loadList(); }, [loadList]);
+
+      // Ask the host once whether edge-tts is usable and which voices it has.
+      React.useEffect(() => {
+        let alive = true;
+        api('tts/voices').then((data) => {
+          if (!alive) return;
+          setTtsVoices(Array.isArray(data.voices) ? data.voices : []);
+          setTtsAvailable(Boolean(data.available));
+          if (data.defaults) setTts({ ...TTS_DEFAULT, ...data.defaults });
+        }).catch(() => { /* browser speech still works */ });
+        return () => { alive = false; };
+      }, []);
+
+      // Keep the spoken paragraph in view.
+      React.useEffect(() => {
+        if (!speechPos) return;
+        const root = textFrameRef.current;
+        if (!root) return;
+        const el = root.querySelector('[data-tts="' + speechPos.chapter + ':' + speechPos.para + '"]');
+        if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, [speechPos]);
+
+      // Stop audio when the panel unmounts.
+      React.useEffect(() => () => {
+        try { if (speechRef.current.audio) speechRef.current.audio.pause(); } catch { /* already stopped */ }
+        try { if (globalThis.speechSynthesis) globalThis.speechSynthesis.cancel(); } catch { /* unsupported */ }
+      }, []);
 
       // ---- Library source index (multi-library switcher) ----
       const loadSources = React.useCallback(async (force) => {
@@ -888,6 +943,7 @@ window.__ModuleLoader__.load({
       };
 
       const openBook = async (id) => {
+        stopSpeech();
         setStatus('loading');
         setErrorText('');
         try {
@@ -1076,12 +1132,214 @@ window.__ModuleLoader__.load({
       // Indent per paragraph only when the text really is paragraph-per-line.
       const paragraphic = React.useMemo(() => looksParagraphic(chapters), [reader]);
 
+      // ---- Read aloud -----------------------------------------------------
+      // Flatten the visible chapters into paragraphs so playback can advance
+      // paragraph by paragraph and highlight exactly what is being spoken.
+      const useHostTts = tts.engine !== 'browser' && ttsAvailable;
+      const speechSegments = [];
+      {
+        const list = wholeBook ? chapters.slice(0, visibleCount) : chapters.slice(chapter, chapter + 1);
+        list.forEach((ch, i) => {
+          const chIdx = wholeBook ? i : chapter;
+          const paras = paragraphic
+            ? String(ch.text || '').split('\n').filter((p) => p.trim().length > 0)
+            : [String(ch.text || '')];
+          paras.forEach((p, j) => {
+            const text = String(p || '').trim();
+            if (text) speechSegments.push({ chapter: chIdx, para: j, text });
+          });
+        });
+      }
+      const chapterBase = wholeBook ? 0 : chapter;
+
+      const updateTts = (patch) => {
+        setTts((cur) => {
+          const next = { ...cur, ...patch };
+          void api('config', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ tts: next }),
+          }).catch(() => { /* best effort */ });
+          return next;
+        });
+      };
+
+      const stopSpeech = () => {
+        speechRef.current.token += 1;
+        try { if (speechRef.current.audio) speechRef.current.audio.pause(); } catch { /* already stopped */ }
+        speechRef.current.audio = null;
+        for (const url of speechRef.current.urls.values()) {
+          try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+        }
+        speechRef.current.urls.clear();
+        try { if (globalThis.speechSynthesis) globalThis.speechSynthesis.cancel(); } catch { /* unsupported */ }
+        setSpeaking(false); setSpeechPaused(false); setSpeechPos(null); setTtsBusy(false);
+      };
+
+      // The top-most chapter currently on screen, so "read aloud" starts where
+      // the reader is looking instead of at chapter one.
+      function visibleChapter() {
+        const root = textFrameRef.current;
+        if (!root) return 0;
+        const vp = root.querySelector('.books-text-viewport');
+        const top = vp ? vp.getBoundingClientRect().top : 0;
+        for (const el of root.querySelectorAll('[data-chapter]')) {
+          if (el.getBoundingClientRect().bottom > top + 4) return Number(el.getAttribute('data-chapter')) || 0;
+        }
+        return 0;
+      }
+
+      function playTts(url, seg, idx, token) {
+        const audio = new Audio(url);
+        speechRef.current.audio = audio;
+        audio.onended = () => {
+          if (token === speechRef.current.token) speechRef.current.speakAt(idx + 1, token);
+        };
+        audio.onerror = () => {
+          if (token === speechRef.current.token) speakBrowser(seg, idx, token);
+        };
+        audio.play().catch(() => {
+          if (token === speechRef.current.token) speakBrowser(seg, idx, token);
+        });
+      }
+
+      // Warm the next paragraph while the current one plays; edge-tts takes a
+      // second or two per request, and the gap is otherwise audible.
+      function prefetchTts(idx, token) {
+        const seg = speechSegments[idx];
+        if (!seg) return;
+        const key = tts.voice + '|' + tts.rate + '|' + seg.text;
+        if (speechRef.current.urls.has(key)) return;
+        fetch('/api/books/tts', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: seg.text, voice: tts.voice, rate: tts.rate, pitch: tts.pitch }),
+        })
+          .then((r) => (r.ok ? r.blob() : null))
+          .then((blob) => {
+            if (!blob || token !== speechRef.current.token) return;
+            if (!speechRef.current.urls.has(key)) speechRef.current.urls.set(key, URL.createObjectURL(blob));
+          })
+          .catch(() => { /* the on-demand request will retry */ });
+      }
+
+      function speakBrowser(seg, idx, token) {
+        const synth = globalThis.speechSynthesis;
+        const Utter = globalThis.SpeechSynthesisUtterance;
+        if (!synth || typeof Utter !== 'function') { stopSpeech(); return; }
+        try { synth.cancel(); } catch { /* ignore */ }
+        const u = new Utter(seg.text);
+        u.lang = /[\u4e00-\u9fff]/.test(seg.text) ? 'zh-CN' : 'en-US';
+        u.rate = Math.min(2, Math.max(0.5, 1 + tts.rate / 100));
+        const voice = synth.getVoices().find((v) => String(v.lang || '').toLowerCase().startsWith(u.lang.slice(0, 2)));
+        if (voice) u.voice = voice;
+        u.onend = () => { if (token === speechRef.current.token) speechRef.current.speakAt(idx + 1, token); };
+        u.onerror = () => { if (token === speechRef.current.token) stopSpeech(); };
+        speechRef.current.utter = u;
+        synth.speak(u);
+        setTtsBusy(false);
+      }
+
+      function speakAt(idx, token) {
+        if (token !== speechRef.current.token) return;
+        if (idx >= speechSegments.length) {
+          // "All chapters" renders progressively; pull in the next batch and
+          // continue from the freshly rendered segment list.
+          if (wholeBook && visibleCount < chapters.length) {
+            setVisibleCount(visibleCount + 12);
+            setTimeout(() => {
+              if (token === speechRef.current.token) speechRef.current.speakAt(idx, token);
+            }, 80);
+            return;
+          }
+          stopSpeech();
+          return;
+        }
+        const seg = speechSegments[idx];
+        setSpeechPos({ chapter: seg.chapter, para: seg.para });
+        // Keep the spoken chapter mounted and on screen.
+        if (!wholeBook && seg.chapter !== chapter) { setChapter(seg.chapter); setTextPage(0); }
+        if (wholeBook && seg.chapter >= visibleCount) setVisibleCount(seg.chapter + 1);
+        if (!useHostTts) { speakBrowser(seg, idx, token); return; }
+        const key = tts.voice + '|' + tts.rate + '|' + seg.text;
+        const cached = speechRef.current.urls.get(key);
+        if (cached) {
+          setTtsBusy(false);
+          playTts(cached, seg, idx, token);
+          prefetchTts(idx + 1, token);
+          return;
+        }
+        setTtsBusy(true);
+        fetch('/api/books/tts', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: seg.text, voice: tts.voice, rate: tts.rate, pitch: tts.pitch }),
+        })
+          .then((r) => { if (!r.ok) throw new Error('TTS HTTP ' + r.status); return r.blob(); })
+          .then((blob) => {
+            if (token !== speechRef.current.token) return;
+            setTtsBusy(false);
+            const url = URL.createObjectURL(blob);
+            speechRef.current.urls.set(key, url);
+            if (speechRef.current.urls.size > 12) {
+              const oldest = speechRef.current.urls.keys().next().value;
+              if (oldest && oldest !== key) {
+                try { URL.revokeObjectURL(speechRef.current.urls.get(oldest)); } catch { /* ignore */ }
+                speechRef.current.urls.delete(oldest);
+              }
+            }
+            playTts(url, seg, idx, token);
+            prefetchTts(idx + 1, token);
+          })
+          .catch(() => {
+            if (token !== speechRef.current.token) return;
+            setTtsBusy(false);
+            speakBrowser(seg, idx, token);
+          });
+      }
+
+      const startSpeech = () => {
+        if (!speechSegments.length) return;
+        const token = speechRef.current.token + 1;
+        speechRef.current.token = token;
+        try { if (speechRef.current.audio) speechRef.current.audio.pause(); } catch { /* ignore */ }
+        try { if (globalThis.speechSynthesis) globalThis.speechSynthesis.cancel(); } catch { /* ignore */ }
+        speechRef.current.audio = null;
+        setSpeaking(true);
+        setSpeechPaused(false);
+        let start = 0;
+        if (speechPos) {
+          const found = speechSegments.findIndex((s) => s.chapter === speechPos.chapter && s.para === speechPos.para);
+          if (found >= 0) start = found;
+        } else if (wholeBook) {
+          const first = speechSegments.findIndex((s) => s.chapter === visibleChapter());
+          if (first >= 0) start = first;
+        }
+        speakAt(start, token);
+      };
+
+      const pauseSpeech = () => {
+        try { if (speechRef.current.audio) speechRef.current.audio.pause(); } catch { /* ignore */ }
+        try { if (globalThis.speechSynthesis) globalThis.speechSynthesis.pause(); } catch { /* ignore */ }
+        setSpeechPaused(true);
+      };
+
+      const resumeSpeech = () => {
+        if (speechRef.current.audio) speechRef.current.audio.play().catch(() => { /* ignore */ });
+        try { if (globalThis.speechSynthesis) globalThis.speechSynthesis.resume(); } catch { /* ignore */ }
+        setSpeechPaused(false);
+      };
+
+      // Always advance with the latest render's segment list (it grows when
+      // "all chapters" loads another batch).
+      speechRef.current.speakAt = speakAt;
+
       return h('div', { className: 'books-root' },
         h('style', null, STYLES),
         h('div', { className: 'books-head' },
           h('div', { className: 'books-title' }, reader ? (reader.title || t('untitled')) : t('library')),
           reader
-            ? h('button', { className: 'books-btn', onClick: () => { setReader(null); setChapter(-1); void loadList(); } }, '‹ ' + t('back'))
+            ? h('button', { className: 'books-btn', onClick: () => { stopSpeech(); setReader(null); setChapter(-1); void loadList(); } }, '‹ ' + t('back'))
             : h(React.Fragment, null,
                 h('div', { className: 'books-mode-tabs' },
                   h('button', {
@@ -1520,6 +1778,43 @@ window.__ModuleLoader__.load({
                   .replace('{h}', layout.viewportHeight)
                 + (layout.lines !== typo.lines || layout.chars !== typo.chars ? ' ' + t('typoLimited') : '')),
             ),
+            reader.mode !== 'images' && h('div', { className: 'books-tts-bar' },
+              h('button', {
+                className: 'books-chapter-all' + (speaking ? ' active' : ''),
+                onClick: () => {
+                  if (!speaking) startSpeech();
+                  else if (speechPaused) resumeSpeech();
+                  else pauseSpeech();
+                },
+              }, speaking ? (speechPaused ? '▶ ' + t('ttsResume') : '⏸ ' + t('ttsPause')) : '🔊 ' + t('ttsRead')),
+              h('button', { className: 'books-btn', disabled: !speaking, onClick: stopSpeech }, '⏹ ' + t('ttsStop')),
+              ttsVoices.length > 0 && h('select', {
+                className: 'books-typo-select',
+                value: tts.voice,
+                'aria-label': t('ttsVoice'),
+                onChange: (e) => updateTts({ voice: e.target.value }),
+              }, ttsVoices.map((v) => h('option', { key: v.id, value: v.id }, v.name + ' · ' + v.gender))),
+              h('select', {
+                className: 'books-typo-select',
+                value: tts.engine,
+                'aria-label': t('ttsEngine'),
+                onChange: (e) => updateTts({ engine: e.target.value }),
+              },
+                h('option', { value: 'auto' }, t('ttsEngineAuto')),
+                h('option', { value: 'host' }, t('ttsHost')),
+                h('option', { value: 'browser' }, t('ttsEngineBrowser')),
+              ),
+              h('span', { className: 'books-tts-label' }, t('ttsSpeed')),
+              h('input', {
+                type: 'range', min: -40, max: 80, step: 10,
+                className: 'books-tts-range', value: tts.rate,
+                'aria-label': t('ttsSpeed'),
+                onChange: (e) => updateTts({ rate: Number(e.target.value) }),
+              }),
+              h('span', { className: 'books-tts-value' }, (tts.rate > 0 ? '+' : '') + tts.rate + '%'),
+              h('span', { className: 'books-tts-hint' },
+                ttsBusy ? t('ttsLoading') : (!ttsAvailable ? t('ttsBrowser') : t('ttsHost'))),
+            ),
             reader.mode !== 'images' && showTypo && h('div', { className: 'books-typo-panel' },
               h('div', { className: 'books-typo-row' },
                 h('span', { className: 'books-typo-label' }, t('typoScope')),
@@ -1638,16 +1933,21 @@ window.__ModuleLoader__.load({
                 },
                   renderedChapters.length === 0
                     ? h('div', { className: 'books-warn' }, t('noText'))
-                    : renderedChapters.map((ch, i) => h('div', { key: i },
+                    : renderedChapters.map((ch, i) => {
+                        const chIdx = chapterBase + i;
+                        return h('div', { key: i, 'data-chapter': chIdx },
                         h('h2', null, ch.heading || t('untitled')),
                         (paragraphic
                           ? String(ch.text || '').split('\n').filter((p) => p.trim().length > 0)
                           : [String(ch.text || '')]
                         ).map((para, j) => h('p', {
                           key: j,
+                          'data-tts': chIdx + ':' + j,
+                          className: speechPos && speechPos.chapter === chIdx && speechPos.para === j ? 'books-tts-active' : undefined,
                           style: typo.indent && paragraphic ? { textIndent: '2em' } : null,
                         }, para)),
-                      )),
+                      );
+                      }),
                 ),
               ),
             ),

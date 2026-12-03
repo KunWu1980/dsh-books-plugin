@@ -19,6 +19,7 @@
 - 📈 **阅读进度**：每本书自动保存阅读位置（章节/页码），书架卡片显示进度百分比；再次打开时自动续读。
 - 🎨 **配色主题**：阅读界面可切换跟随系统 / 纸白 / 护眼米黄 / 夜间 / 深灰五种配色（不影响书架）。
 - 🔍 **书内搜索**：在当前书籍的全部章节中全文搜索关键词，点击结果跳转到对应章节（扫描版 PDF 无文字层，不支持搜索）。
+- 🔊 **语音朗读**：阅读器一键朗读当前段落，逐段高亮、自动续读并在章末自动翻章；可选 10 种中英语音、语速 -40%～+80%。默认调用 [edge-tts](https://github.com/rany2/edge-tts)（微软 Edge 神经语音，音频按段落缓存）；未安装 edge-tts 时自动回退到浏览器 Web Speech，朗读栏可切换「自动 / 浏览器本地语音」。
 - 🅰️ **每本书独立排版**：排版可设为「全局」或「仅此书」，为不同书保存各自的排版偏好。
 - 🤖 **Agent 工具**：模型可通过 `books` 工具 `list` / `read` / `add` / `setpath` / `delete` 访问同一书库。
 - 🏛️ **在线图书馆**：侧边栏切换到「在线图书馆」，可检索并在线逐页阅读开放数字资源。**纯在线浏览，不下载到本地、与本地书架完全分离，版权归原权利方所有。**
@@ -48,6 +49,14 @@ Host 侧调用本机 Python 解析书籍，需要以下 Python 包（装入 Harn
 pip install pypdf ebooklib mobi beautifulsoup4 lxml pymupdf python-docx olefile pywin32
 ```
 
+语音朗读需要额外安装 [edge-tts](https://github.com/rany2/edge-tts)：
+
+```
+pip install edge-tts
+```
+
+它使用与 Microsoft Edge「大声朗读」相同的神经语音，无需 API Key。未安装时插件仍可用，朗读会自动回退到浏览器内置语音。
+
 其中 `python-docx` 用于 DOCX；DOC 优先用本机 Microsoft Word（通过 `pywin32` 的 COM）抽取，未安装 Word/非 Windows 时退回到 `olefile`（纯文本提取，排版可能不完美）。`pywin32` 仅 Windows 需要。
 
 Python 可执行文件的查找顺序：插件配置 `python` → 环境变量 `BOOKS_PYTHON` → Harness 捆绑 Python（`~/.dsh/dsh-runtimes/.../python.exe`）→ `PATH` 中的 `python`。
@@ -61,8 +70,11 @@ DRM 加密的书籍不支持。
 - 配置：`~/.dsh/books-plugin/config.json`
 - 文本提取缓存：`~/.dsh/books-plugin/extract-cache/`
 - 页面图片缓存：`~/.dsh/books-plugin/page-cache/`
+- 朗读音频缓存：`~/.dsh/books-plugin/tts-cache/`（上限 400 个片段，自动淘汰旧文件）
 
 默认的书库位置是用户主目录下的 `Books` 文件夹，可在设置面板中随时更改。
+
+语音朗读默认使用 edge-tts：点击朗读时，当前段落的文本会发送到微软 Edge 语音服务（`speech.platform.bing.com`）合成音频；不点朗读不会发起任何请求。切换到「浏览器本地语音」后完全由本机合成，文本不出本机。
 
 「仅从书架移除」会把书号记入 `config.json` 的 `hiddenBooks` 列表（文件仍在磁盘上）；重新导入同一文件即可让它重新出现。「删除本地文件」则会真正 `unlink` 磁盘上的文件并清理空目录。
 
