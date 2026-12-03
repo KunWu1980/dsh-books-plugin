@@ -4,8 +4,8 @@
   "description": "国内图书馆开放/免版权书籍源索引，供 DSH 书架插件在线图书馆同步使用",
   "updatedAt": "2026-11-27T22:01:57.244Z",
   "fetchedAt": "2026-11-27T22:01:33.867Z",
-  "count": 30,
-  "activeCount": 7,
+  "count": 31,
+  "activeCount": 8,
   "sources": [
     {
       "id": "nlc",
@@ -36,6 +36,23 @@
         "okStreak": 0,
         "probedFrom": "local"
       }
+    },
+    {
+      "id": "nlc-guji",
+      "name": "国家图书馆·中华古籍资源库",
+      "nameEn": "National Library of China - Chinese Ancient Books Resource",
+      "region": "全国",
+      "category": "古籍",
+      "priority": 1,
+      "status": "active",
+      "access": "anonymous",
+      "homepage": "http://read.nlc.cn/thematDataSearch/toGujiIndex",
+      "capabilities": ["browse", "search", "metadata", "preview-image"],
+      "adapter": "builtin:gj",
+      "adapterNote": "read.nlc.cn 匿名开放目录与书影（107,324 条）；整册 PDF 全文需国图账号，适配器见 guji.js",
+      "license": "公版古籍（馆藏数字化影像）",
+      "rightsNote": "仅在线阅读，不下载、不落盘。",
+      "addedAt": "2026-12-03"
     },
     {
       "id": "baotu",

@@ -18,6 +18,7 @@ import * as js from "./jiangsu.js";
 import * as hn from "./hunan.js";
 import * as bt from "./baotu.js";
 import * as qh from "./qinghai.js";
+import * as gj from "./guji.js";
 import * as sources from "./sources.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1073,6 +1074,40 @@ async function handleApi(request, state) {
 	if (p === "/api/books/qh/image" && method === "GET") {
 		try {
 			const r = await qh.qhImage(url.searchParams.get("file") || "");
+			if (!r.ok) return jsonResponse({ ok: false, error: r.error }, 400);
+			return new Response(r.bytes, {
+				status: 200,
+				headers: {
+					"content-type": r.type || "image/jpeg",
+					"cache-control": "public, max-age=86400",
+					"content-length": String(r.bytes.length),
+				},
+			});
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gj/catalog" && method === "GET") {
+		try {
+			return jsonResponse(await gj.gjCatalog(parseInt(url.searchParams.get("page") || "1", 10), parseInt(url.searchParams.get("rows") || "30", 10)));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gj/search" && method === "GET") {
+		try {
+			return jsonResponse(await gj.gjSearch(url.searchParams.get("q") || "", parseInt(url.searchParams.get("page") || "1", 10), parseInt(url.searchParams.get("rows") || "30", 10)));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gj/meta" && method === "GET") {
+		try {
+			return jsonResponse(await gj.gjBookMeta(url.searchParams.get("fid") || "", url.searchParams.get("volume") || 1));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gj/page" && method === "GET") {
+		try {
+			return jsonResponse(await gj.gjPage(url.searchParams.get("fid") || "", url.searchParams.get("page") || 1, url.searchParams.get("volume") || 1));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gj/image" && method === "GET") {
+		try {
+			const r = await gj.gjImage(url.searchParams.get("file") || "");
 			if (!r.ok) return jsonResponse({ ok: false, error: r.error }, 400);
 			return new Response(r.bytes, {
 				status: 200,

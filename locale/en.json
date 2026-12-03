@@ -159,6 +159,8 @@
   "qhHint": "Qinghai Provincial Library · local gazetteers (Qinghai cultural resources platform, page-image reading)",
   "qhDisclaimer": "Resources come from the Qinghai Provincial Library public gazetteer digitization, for online reading only; copyright remains with the respective rights holders.",
   "qhNoVolume": "No readable pages in this book yet.",
+  "gjHint": "National Library of China · Chinese Ancient Books Resource (catalogue + preview images anonymously; full volumes need an NLC account)",
+  "gjDisclaimer": "Data from the NLC Chinese Ancient Books Resource, online reading only; copyright belongs to the respective rights holders.",
   "libSources": "Library sources",
   "libSourcesHint": "From the public-library index · updated {d}",
   "libSourceActive": "Readable",
