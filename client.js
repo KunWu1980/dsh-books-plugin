@@ -18,10 +18,10 @@ window.__ModuleLoader__.load({
       import: '导入书籍', importHint: '点击下方按钮选择要导入的书籍文件（可多选），文件将被复制到书库目录', importAction: '选择书籍文件',
       importDone: '已导入 {n} 本，失败 {s} 本', importFailed: '导入失败',
       pathLabel: '书库位置', chapterPlaceholder: '选择章节', allChapters: '全文',
-      setPath: '更换书库位置', setPathHint: '修改书库保存目录。勾选“移动已有书籍”会把当前书库里的文件一并搬到新目录。',
+      setPath: '更换书库位置', setPathHint: '修改书库保存目录。勾选“移动已有书籍”会把当前书库里的文件一并搬到新目录。清除目录后书库回到未设置状态，文件不会被移动。',
       moveExisting: '移动已有书籍到新位置', moveNote: '原目录中已存在同名文件时跳过；跨磁盘会自动复制后删除。',
-      resetDefault: '恢复默认位置', saved: '书库位置已更新', moveResult: '已移动 {n} 个文件，跳过 {s} 个。',
-      defaultBadge: '默认', customBadge: '自定义',
+      clearLocation: '清除目录（回到未设置）', saved: '书库位置已更新', moveResult: '已移动 {n} 个文件，跳过 {s} 个。',
+      pathNotSet: '未设置', needSetPath: '书库位置还未设置：请点击右上角「更换书库位置」选择一个文件夹作为书库。', defaultBadge: '未设置', customBadge: '自定义',
       pickFolder: '选择文件夹', pickPlaceholder: '尚未选择目录', pickFailed: '无法打开目录选择窗口',
       scannedHint: '这是扫描版 PDF（共 {n} 页），没有文字层，已切换为逐页看图模式：可翻页、缩放，但无法搜索或复制文字。',
       prevPage: '上一页', nextPage: '下一页', pageOf: '第 {n} / {total} 页', zoomIn: '放大', zoomOut: '缩小',
@@ -114,10 +114,10 @@ window.__ModuleLoader__.load({
       import: 'Import books', importHint: 'Click the button below to choose book files (multiple allowed); they will be copied into the library folder', importAction: 'Choose book files',
       importDone: 'Imported {n}, failed {s}', importFailed: 'Import failed',
       pathLabel: 'Library location', chapterPlaceholder: 'Select a chapter', allChapters: 'All chapters',
-      setPath: 'Change library location', setPathHint: 'Change where books are stored. Check "move existing books" to also move files from the current folder.',
+      setPath: 'Change library location', setPathHint: 'Change where books are stored. Check "move existing books" to also move files from the current folder. Clearing the location returns the library to the unset state; files are not moved.',
       moveExisting: 'Move existing books to new location', moveNote: 'Files with the same name already at the target are skipped; cross-volume moves fall back to copy + delete.',
-      resetDefault: 'Restore default location', saved: 'Library location updated', moveResult: 'Moved {n} file(s), skipped {s}.',
-      defaultBadge: 'Default', customBadge: 'Custom',
+      clearLocation: 'Clear location (back to unset)', saved: 'Library location updated', moveResult: 'Moved {n} file(s), skipped {s}.',
+      pathNotSet: 'Not set', needSetPath: 'The library location is not set yet: open "Change library location" and choose a folder as your library.', defaultBadge: 'Not set', customBadge: 'Custom',
       pickFolder: 'Choose folder', pickPlaceholder: 'No folder selected', pickFailed: 'Could not open the folder picker',
       scannedHint: 'This is a scanned PDF ({n} pages) with no text layer. Page-by-page image view is enabled: you can flip and zoom, but text cannot be searched or copied.',
       prevPage: 'Previous', nextPage: 'Next', pageOf: 'Page {n} / {total}', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
@@ -496,8 +496,7 @@ window.__ModuleLoader__.load({
       const pickFolder = props.pickFolder;
       const [books, setBooks] = React.useState([]);
       const [libraryPath, setLibraryPath] = React.useState('');
-      const [defaultLibraryPath, setDefaultLibraryPath] = React.useState('');
-      const [isCustom, setIsCustom] = React.useState(false);
+      const [libraryConfigured, setLibraryConfigured] = React.useState(false);
       const [status, setStatus] = React.useState('idle'); // idle|loading|error
       const [errorText, setErrorText] = React.useState('');
       const [query, setQuery] = React.useState('');
@@ -568,8 +567,7 @@ window.__ModuleLoader__.load({
           // Single bootstrap request: one scan, one round-trip (was 4 sequential calls).
           const data = await api('bootstrap');
           setLibraryPath(data.libraryPath || '');
-          setDefaultLibraryPath(data.defaultLibraryPath || '');
-          setIsCustom(Boolean(data.isCustom));
+          setLibraryConfigured(Boolean(data.libraryConfigured));
           setBooks(data.books || []);
           setCategories(data.categories || []);
           if (data.typography) setTypo({ ...TYPO_DEFAULT, ...data.typography });
@@ -1046,8 +1044,7 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ libraryPath: target, move: moveExisting }),
           });
           setLibraryPath(data.libraryPath || '');
-          setDefaultLibraryPath(data.defaultLibraryPath || '');
-          setIsCustom(Boolean(data.isCustom));
+          setLibraryConfigured(Boolean(data.libraryConfigured));
           extractCacheHint(data.move);
           setShowSettings(false);
           await loadList(); // refresh books + categories via a single bootstrap
@@ -1057,21 +1054,20 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const resetPath = async () => {
+      const clearPath = async () => {
         setStatus('loading');
         setMsg('');
         try {
           const data = await api('config', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ reset: true, move: true }),
+            body: JSON.stringify({ libraryPath: '', move: false }),
           });
           setLibraryPath(data.libraryPath || '');
-          setDefaultLibraryPath(data.defaultLibraryPath || '');
-          setIsCustom(Boolean(data.isCustom));
+          setLibraryConfigured(Boolean(data.libraryConfigured));
           setPathDraft(data.libraryPath || '');
-          extractCacheHint(data.move);
           setShowSettings(false);
+          setMsg(t('saved'));
           await loadList(); // refresh books + categories via a single bootstrap
         } catch (e) {
           setErrorText(String(e && e.message || e));
@@ -1545,8 +1541,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'books-toolbar' },
               h('input', { className: 'books-input', placeholder: t('search'), value: query, onChange: (e) => setQuery(e.target.value) }),
               h('span', { style: { color: C.faint, fontSize: 12 } },
-                t('pathLabel') + ': ' + libraryPath,
-                h('span', { className: 'books-badge small' }, isCustom ? t('customBadge') : t('defaultBadge')),
+                t('pathLabel') + ': ' + (libraryConfigured ? libraryPath : t('pathNotSet')),
+                h('span', { className: 'books-badge small' }, libraryConfigured ? t('customBadge') : t('defaultBadge')),
               ),
             ),
             msg && h('div', { className: 'books-msg' }, msg),
@@ -1564,7 +1560,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'books-hint' }, t('moveNote')),
               h('div', { style: { marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' } },
                 h('button', { className: 'books-btn', onClick: () => void savePath(), disabled: status === 'loading' }, t('save')),
-                h('button', { className: 'books-btn', onClick: () => void resetPath(), disabled: status === 'loading' }, t('resetDefault')),
+                libraryConfigured && h('button', { className: 'books-btn', onClick: () => void clearPath(), disabled: status === 'loading' }, t('clearLocation')),
                 h('button', { className: 'books-btn', onClick: () => { setShowSettings(false); setMsg(''); } }, t('cancel')),
               ),
             ),
@@ -1628,7 +1624,7 @@ window.__ModuleLoader__.load({
               ),
             ),
             filtered.length === 0
-              ? h('div', { className: 'books-empty' }, t('empty'))
+              ? h('div', { className: 'books-empty' }, libraryConfigured ? t('empty') : t('needSetPath'))
               : h('div', { className: 'books-grid' }, filtered.map((b) =>
                   h('div', { key: b.id, className: 'books-card', onClick: () => void openBook(b.id) },
                     h('div', { className: 'books-card-title' }, b.title || t('untitled')),

@@ -27,7 +27,9 @@ const RENDERER = path.join(here, "render_page.py");
 const PAGE_CACHE = path.join(homedir(), ".dsh", "books-plugin", "page-cache");
 const EXTRACT_CACHE_DIR = path.join(homedir(), ".dsh", "books-plugin", "extract-cache");
 const CONFIG_FILE = path.join(homedir(), ".dsh", "books-plugin", "config.json");
-const DEFAULT_LIB = path.join(homedir(), "Books");
+// The library starts unset on purpose: until the user picks a folder the shelf
+// is empty and shows a hint, instead of silently pointing at ~/Books (which is
+// how a lost config.json used to masquerade as an empty-but-working library).
 const SUPPORTED = [".txt", ".epub", ".pdf", ".azw3", ".mobi", ".azw", ".doc", ".docx"];
 // Hard caps for imported content: a book larger than this is almost certainly
 // a mistake (or an attempt to fill the disk through the HTTP import route).
@@ -135,13 +137,19 @@ function writeConfig(patch) {
 	return merged;
 }
 
+/** Configured library root; "" means the user has not chosen a folder yet. */
 function libRoot(config) {
-	return String(config?.libraryPath || DEFAULT_LIB);
+	return String(config?.libraryPath || "");
+}
+
+/** True when the library location has been configured. */
+function hasLibrary(config) {
+	return Boolean(libRoot(config));
 }
 
 function normalizeLibPath(input) {
-	const raw = String(input || "").trim();
-	if (!raw) throw new Error("libraryPath is required");
+	const raw = String(input ?? "").trim();
+	if (!raw) return ""; // empty = clear the configured location
 	return path.resolve(raw);
 }
 
@@ -151,8 +159,9 @@ function normalizeLibPath(input) {
  * would make "move existing books" relocate foreign files, so refuse that.
  */
 function assertLibraryTarget(target, currentRoot) {
+	if (!String(target || "").trim()) return ""; // clearing is always allowed
 	const t = path.resolve(target);
-	if (samePath(t, currentRoot) || samePath(t, DEFAULT_LIB)) return t;
+	if (currentRoot && samePath(t, currentRoot)) return t;
 	if (existsSync(t)) {
 		let entries = [];
 		try {
@@ -700,6 +709,7 @@ function renderPage(config, id, pageNo, zoom) {
 
 function importPaths(state, paths) {
 	const config = state.getConfig();
+	if (!hasLibrary(config)) throw new Error("Library location is not configured; choose a library folder in the Books panel first");
 	const root = libRoot(config);
 	mkdirSync(root, { recursive: true });
 	const added = [];
@@ -856,7 +866,14 @@ function allowedOrigin(request) {
 		try {
 			const o = new URL(origin);
 			if (o.protocol !== "http:" && o.protocol !== "https:") return true;
-			return o.host === new URL(request.url).host;
+			// dsh 0.2.2 bridges /api onto an internal pseudo-host ("dsh.internal"),
+			// so request.url no longer carries the public host:port. Compare the
+			// origin against the real Host header instead; if it is missing, fall
+			// back to Sec-Fetch-Site and fail closed.
+			const host = request.headers.get("host");
+			if (host) return o.host === host;
+			const site = request.headers.get("sec-fetch-site");
+			return site === "same-origin" || site === "same-site" || site === "none";
 		} catch {
 			return true;
 		}
@@ -876,11 +893,10 @@ async function handleApi(request, state) {
 		// One scan, one round-trip: everything the panel needs on initial load.
 		const books = scanLibrary(config);
 		const view = categoriesResponse(config, books);
-		const libraryPath = libRoot(config);
 		return jsonResponse({
 			ok: true,
-			libraryPath, defaultLibraryPath: DEFAULT_LIB,
-			isCustom: !samePath(libraryPath, DEFAULT_LIB),
+			libraryPath: libRoot(config),
+			libraryConfigured: hasLibrary(config),
 			// Attach the saved reading position so the shelf can show progress
 			// badges without a second request.
 			books: view.books.map((b) => ({
@@ -894,10 +910,9 @@ async function handleApi(request, state) {
 		});
 	}
 	if (p === "/api/books/status" && method === "GET") {
-		const libraryPath = libRoot(config);
 		return jsonResponse({
-			ok: true, libraryPath, defaultLibraryPath: DEFAULT_LIB,
-			isCustom: !samePath(libraryPath, DEFAULT_LIB),
+			ok: true, libraryPath: libRoot(config),
+			libraryConfigured: hasLibrary(config),
 			python: findPython(config.python), books: scanLibrary(config).length,
 		});
 	}
@@ -956,7 +971,7 @@ async function handleApi(request, state) {
 		}
 	}
 	if (p === "/api/books/list" && method === "GET") {
-		return jsonResponse({ ok: true, books: scanLibrary(config), libraryPath: libRoot(config), defaultLibraryPath: DEFAULT_LIB });
+		return jsonResponse({ ok: true, books: scanLibrary(config), libraryPath: libRoot(config), libraryConfigured: hasLibrary(config) });
 	}
 	if (p === "/api/books/read" && method === "GET") {
 		const id = url.searchParams.get("id") || "";
@@ -1047,10 +1062,9 @@ async function handleApi(request, state) {
 		}
 	}
 	if (p === "/api/books/config" && method === "GET") {
-		const libraryPath = libRoot(config);
 		return jsonResponse({
-			ok: true, libraryPath, defaultLibraryPath: DEFAULT_LIB,
-			isCustom: !samePath(libraryPath, DEFAULT_LIB),
+			ok: true, libraryPath: libRoot(config),
+			libraryConfigured: hasLibrary(config),
 			typography: readTypography(config),
 		});
 	}
@@ -1083,9 +1097,11 @@ async function handleApi(request, state) {
 			state.applyConfig({ bookTypography: map }, false);
 		}
 		let moveResult = null;
-		if (body?.reset || body?.libraryPath) {
+		if (body?.reset || Object.prototype.hasOwnProperty.call(body || {}, "libraryPath")) {
 			try {
-				const target = body?.reset ? DEFAULT_LIB : normalizeLibPath(body?.libraryPath);
+				// {reset:true} and {libraryPath:""} both clear the location; the
+				// library then returns to the "not configured" state.
+				const target = body?.reset ? "" : normalizeLibPath(body?.libraryPath);
 				const move = body?.move !== false;
 				moveResult = state.applyConfig({ libraryPath: target }, move);
 			} catch (e) {
@@ -1094,8 +1110,8 @@ async function handleApi(request, state) {
 		}
 		const updated = state.getConfig();
 		return jsonResponse({
-			ok: true, libraryPath: libRoot(updated), defaultLibraryPath: DEFAULT_LIB,
-			isCustom: !samePath(libRoot(updated), DEFAULT_LIB),
+			ok: true, libraryPath: libRoot(updated),
+			libraryConfigured: hasLibrary(updated),
 			books: moveResult ? scanLibrary(updated) : undefined,
 			move: moveResult,
 			typography: readTypography(updated),
@@ -1112,6 +1128,7 @@ async function handleApi(request, state) {
 				return jsonResponse({ ok: true, ...importPaths(state, paths) });
 			}
 			const form = await request.formData();
+			if (!hasLibrary(config)) return jsonResponse({ ok: false, error: "Library location is not configured; choose a library folder in the Books panel first" }, 400);
 			const root = libRoot(config);
 			mkdirSync(root, { recursive: true });
 			const added = [];
@@ -1461,7 +1478,7 @@ const TOOL_PARAMETERS = {
 		id: { type: "string", description: "Book id from list (required for read/delete)." },
 		paths: { type: "array", items: { type: "string" }, description: "Local file paths to import (required for add)." },
 		chapter: { type: "integer", description: "Optional 1-based chapter index for read; omit to read all." },
-		path: { type: "string", description: "New library folder path (required for setpath)." },
+		path: { type: "string", description: "New library folder path (required for setpath; an empty string clears the configured location)." },
 		move: { type: "boolean", description: "For setpath: move existing files into the new folder (default true)." },
 		mode: { type: "string", enum: ["record", "file"], description: "For delete: record hides the shelf entry (keeps the file); file also deletes the local file (default record)." },
 	},
@@ -1488,10 +1505,15 @@ export function apply(ctx) {
 		getConfig: () => config,
 		applyConfig(patch, move) {
 			const oldRoot = libRoot(config);
-			const target = patch.libraryPath ? normalizeLibPath(patch.libraryPath) : oldRoot;
-			if (patch.libraryPath) assertLibraryTarget(target, oldRoot);
+			let target = oldRoot;
+			// Only the "libraryPath" key changes the location; an empty string
+			// explicitly clears it (the plugin returns to the unset state).
+			if (patch && Object.prototype.hasOwnProperty.call(patch, "libraryPath")) {
+				target = normalizeLibPath(patch.libraryPath);
+				assertLibraryTarget(target, oldRoot);
+			}
 			let moveResult = null;
-			if (move && !samePath(oldRoot, target)) moveResult = moveLibrary(oldRoot, target);
+			if (move && oldRoot && target && !samePath(oldRoot, target)) moveResult = moveLibrary(oldRoot, target);
 			config = writeConfig({ ...patch, libraryPath: target });
 			return moveResult;
 		},
@@ -1548,7 +1570,7 @@ export function apply(ctx) {
 
 	ctx.effect(() => ctx.tools.register({
 		name: "books",
-		description: "Read and manage the local book library (TXT/EPUB/PDF/AZW3). Use action=list to see books, their ids and the current library location; action=read with an id to extract the book's text (optionally one chapter); action=add with paths to import files; action=setpath with a path to change the library location and move existing books; action=delete with an id (and mode=record|file) to remove a book. This is the same library shown in the Books sidebar panel.",
+		description: "Read and manage the local book library (TXT/EPUB/PDF/AZW3). Use action=list to see books, their ids and the current library location; action=read with an id to extract the book's text (optionally one chapter); action=add with paths to import files; action=setpath with a path to change the library location and move existing books (an empty path clears the configured location; the library starts unset, so setpath is needed before add); action=delete with an id (and mode=record|file) to remove a book. This is the same library shown in the Books sidebar panel.",
 		parameters: TOOL_PARAMETERS,
 		output: TOOL_OUTPUT,
 		timeoutMs: 180000,
@@ -1556,13 +1578,16 @@ export function apply(ctx) {
 			const action = String(args.action || "list");
 			const conf = state.getConfig();
 			if (action === "list") {
-				const books = scanLibrary(conf);
+				const books = hasLibrary(conf) ? scanLibrary(conf) : [];
 				const view = categoriesResponse(conf);
 				const catLine = view.categories.length
 					? "\nCategories: " + view.categories.map((c) => `${c.name}(${c.type},${c.count})`).join(", ")
 					: "";
-				return { ok: true, text: `Library: ${libRoot(conf)}${catLine}\n` + (books.length === 0
-					? "The book library is empty."
+				const header = hasLibrary(conf)
+					? `Library: ${libRoot(conf)}${catLine}`
+					: "Library location is not configured yet (no library folder chosen).";
+				return { ok: true, text: header + "\n" + (books.length === 0
+					? (hasLibrary(conf) ? "The book library is empty." : "Set a library folder first (Books panel > 更换书库位置, or action=setpath with a path).")
 					: books.map((b, i) => `${i + 1}. [${b.id}] ${b.title} (${b.format}, ${Math.round(b.size / 1024)} KB${b.folder ? ", folder=" + b.folder : ""})`).join("\n")) };
 			}
 			if (action === "read") {
@@ -1589,14 +1614,26 @@ export function apply(ctx) {
 				return { ok: true, text: `Added ${outcome.added.length} file(s): ${outcome.added.join(", ")}${outcome.failed.length ? "\nFailed: " + outcome.failed.map((f) => f.path + ": " + f.error).join("; ") : ""}` };
 			}
 			if (action === "setpath") {
-				const raw = args.path || args.libraryPath;
-				if (!raw) throw new Error("action=setpath requires a path");
-				const target = normalizeLibPath(raw);
-				const mv = state.applyConfig({ libraryPath: target }, args.move !== false);
+				const raw = args.path ?? args.libraryPath;
+				// An empty/whitespace path (or {path:""}) clears the configured
+				// location; files are never moved when clearing.
+				if (typeof args.path !== "string" && typeof args.libraryPath !== "string") {
+					throw new Error("action=setpath requires a path");
+				}
+				const target = normalizeLibPath(String(raw ?? ""));
+				const clearing = !target;
+				// Clearing must still persist the config (empty libraryPath); it just
+				// never moves files — there is nowhere to move them to.
+				const mv = state.applyConfig(
+					{ libraryPath: target },
+					clearing ? false : args.move !== false,
+				);
 				const detail = mv && !mv.same
 					? ` Moved ${mv.moved} file(s), skipped ${mv.skipped}${mv.error ? "; error: " + mv.error : ""}.`
 					: "";
-				return { ok: true, text: `Library location set to ${target}.${detail}` };
+				return { ok: true, text: clearing
+					? "Library location cleared (no library folder configured)."
+					: `Library location set to ${target}.${detail}` };
 			}
 			if (action === "delete") {
 				if (!args.id) throw new Error("action=delete requires an id (use action=list first)");
