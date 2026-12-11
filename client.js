@@ -631,6 +631,7 @@ window.__ModuleLoader__.load({
       const isQh = (sid = libSourceId) => sid === 'qinhai' || sid === 'qinghai' || String(sid).startsWith('qh');
       const isGj = (sid = libSourceId) => sid === 'nlc-guji' || String(sid).startsWith('gj');
       const isHb = (sid = libSourceId) => sid === 'hubei' || String(sid).startsWith('hb');
+      const isGs = (sid = libSourceId) => sid === 'gansu' || String(sid).startsWith('gs');
 
       const nlcCatalog = React.useCallback(async (sourceOverride) => {
         setNlcLoading(true); setNlcStatus('loading'); setNlcBook(null);
@@ -652,7 +653,9 @@ window.__ModuleLoader__.load({
                         ? await api('gj/catalog?page=1&rows=30')
                         : isHb(sid)
                           ? await api('hb/catalog?page=1&rows=100')
-                          : await api('nlc/catalog?page=1&rows=30');
+                          : isGs(sid)
+                            ? await api('gs/catalog?page=1&rows=100')
+                            : await api('nlc/catalog?page=1&rows=30');
           setNlcList(data.books || []); setNlcTotal(data.total || 0); setNlcStatus('idle');
         } catch (e) { setNlcStatus('error'); setErrorText(String(e && e.message || e)); }
         finally { setNlcLoading(false); }
@@ -679,7 +682,9 @@ window.__ModuleLoader__.load({
                         ? await api('gj/search?q=' + encodeURIComponent(q) + '&page=1&rows=30')
                         : isHb()
                           ? await api('hb/search?q=' + encodeURIComponent(q) + '&page=1&rows=40')
-                          : await api('nlc/search?q=' + encodeURIComponent(q) + '&page=1&rows=40');
+                          : isGs()
+                            ? await api('gs/search?q=' + encodeURIComponent(q) + '&page=1&rows=40')
+                            : await api('nlc/search?q=' + encodeURIComponent(q) + '&page=1&rows=40');
           setNlcList(data.books || []); setNlcTotal(data.total || 0); setNlcStatus('idle');
         } catch (e) { setNlcStatus('error'); setErrorText(String(e && e.message || e)); }
         finally { setNlcLoading(false); }
@@ -704,7 +709,9 @@ window.__ModuleLoader__.load({
                         ? await api('gj/meta?fid=' + encodeURIComponent(book.id || book.fid || ''))
                         : isHb()
                           ? await api('hb/meta?detail=' + encodeURIComponent(book.detailUrl || ''))
-                          : await api('nlc/meta?sourceId=' + encodeURIComponent(book.sourceId) + '&volume=' + encodeURIComponent(book.volume || '001'));
+                          : isGs()
+                            ? await api('gs/meta?kind=' + encodeURIComponent(book.gsKind || '') + '&id=' + encodeURIComponent(book.id || ''))
+                            : await api('nlc/meta?sourceId=' + encodeURIComponent(book.sourceId) + '&volume=' + encodeURIComponent(book.volume || '001'));
           setNlcBook({
             sourceId: book.sourceId, treeId: book.treeId || '',
             wholeId: book.wholeId || '',
@@ -712,6 +719,7 @@ window.__ModuleLoader__.load({
             chapterId: book.chapterId || '',
             bookId: book.bookId || '',
             detailUrl: book.detailUrl || data.detailUrl || '',
+            gsKind: book.gsKind || data.gsKind || '',
             volume: book.volume || '001',
             title: data.title || book.title || book.section || '',
             author: data.author || '',
@@ -746,7 +754,9 @@ window.__ModuleLoader__.load({
                         ? await api('gj/page?fid=' + encodeURIComponent(nlcBook.id) + '&page=' + target)
                         : isHb()
                           ? await api('hb/page?detail=' + encodeURIComponent(nlcBook.detailUrl) + '&page=' + target)
-                          : await api('nlc/page?sourceId=' + encodeURIComponent(nlcBook.sourceId)
+                          : isGs()
+                            ? await api('gs/page?kind=' + encodeURIComponent(nlcBook.gsKind || '') + '&id=' + encodeURIComponent(nlcBook.id) + '&page=' + target)
+                            : await api('nlc/page?sourceId=' + encodeURIComponent(nlcBook.sourceId)
                           + '&volume=' + encodeURIComponent(nlcBook.volume) + '&page=' + target);
           setNlcPageData({ filePath: data.filePath || '', text: data.text || '' });
         } catch (e) { setErrorText(String(e && e.message || e)); }
@@ -1445,6 +1455,7 @@ window.__ModuleLoader__.load({
                     src: isHn() ? '/api/books/hn/image?id=' + encodeURIComponent(nlcBook.id) + '&page=' + nlcPageNo
                       : isQh() ? '/api/books/qh/image?file=' + encodeURIComponent(nlcPageData.filePath)
                       : isHb() ? '/api/books/hb/image?file=' + encodeURIComponent(nlcPageData.filePath)
+                      : isGs() ? '/api/books/gs/image?file=' + encodeURIComponent(nlcPageData.filePath)
                         : isGj() ? '/api/books/gj/image?file=' + encodeURIComponent(nlcPageData.filePath)
                         : (isBt() ? '/api/books/bt/image?file='
                         : isJs() ? '/api/books/js/image?file='

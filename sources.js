@@ -27,8 +27,8 @@ const FALLBACK = {
   schema: 1,
   name: "dsh-library-sources",
   updatedAt: null,
-  count: 10,
-  activeCount: 9,
+  count: 11,
+  activeCount: 10,
   sources: [
     { id: "nlc", name: "国家图书馆·民国地方文献", region: "全国", category: "民国文献", priority: 0, status: "active", adapter: "builtin:nlc", capabilities: ["search", "browse", "page-image", "ocr-text"], rightsNote: "仅在线浏览，不下载、不落盘。" },
     { id: "jiangsu", name: "江苏省古籍数字资源平台", region: "江苏", category: "古籍", priority: 1, status: "active", adapter: "builtin:js", capabilities: ["browse", "search", "page-image"], adapterNote: "古书籍影像，单册直链逐页看图", rightsNote: "仅在线阅读，不下载、不落盘。" },
@@ -40,6 +40,7 @@ const FALLBACK = {
     { id: "sichuan", name: "四川省图书馆·珍贵古籍", region: "四川", category: "古籍", priority: 1, status: "candidate", adapter: "none", adapterNote: "端点待逆向" },
     { id: "hunan", name: "湖南省图书馆古籍智慧化平台", region: "湖南", category: "古籍", priority: 2, status: "active", adapter: "builtin:hn", capabilities: ["browse", "search", "page-image", "ocr-text"], adapterNote: "古籍智慧化平台，逐页原图 + OCR 文本对照", rightsNote: "仅在线阅读，不下载、不落盘。" },
     { id: "hubei", name: "湖北省图书馆·湖北地方文献", region: "湖北", category: "地方志/年鉴/文史资料", priority: 1, status: "active", adapter: "builtin:hb", homepage: "http://data.library.hb.cn:8001/hbdfzzt/", capabilities: ["browse", "search", "page-image"], adapterNote: "省志/市县志/历代旧志/年鉴/文史资料，书影逐页翻阅", rightsNote: "仅在线阅读，不下载、不落盘。" },
+    { id: "gansu", name: "甘肃省图书馆·古籍数字资源", region: "甘肃", category: "古籍/地方志/戏曲剧本", priority: 1, status: "active", adapter: "builtin:gs", homepage: "https://zszy.gslib.com.cn/ancient", capabilities: ["browse", "search", "page-image", "ocr-text"], adapterNote: "西北古籍善本/戏曲剧本/馆藏古籍逐页书影 + 馆藏古籍 OCR 文本；古籍普查 2.2 万条著录", rightsNote: "仅在线阅读，不下载、不落盘。" },
   ],
 };
 
@@ -59,6 +60,7 @@ const LOCAL_ADAPTERS = {
   qinhai: { adapter: "builtin:qh", status: "active" },
   "nlc-guji": { adapter: "builtin:gj", status: "active" },
   hubei: { adapter: "builtin:hb", status: "active" },
+  gansu: { adapter: "builtin:gs", status: "active" },
 };
 
 // Older index snapshots spell Qinghai as `qinghai`; treat both as one source.
