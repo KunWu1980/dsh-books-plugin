@@ -855,6 +855,11 @@ function jsonResponse(value, status = 200) {
 	});
 }
 
+// js/hn adapters return { total, list } while the panel reads { ok, total, books }.
+function normList(r) {
+	return { ok: true, total: Number(r && r.total) || 0, books: (r && (r.books || r.list)) || [] };
+}
+
 /**
  * Reject cross-site writes. Browsers hide responses from CSRF, but a plain
  * multipart/form-data POST is a "simple request" and still reaches the host,
@@ -1303,12 +1308,12 @@ async function handleApi(request, state) {
 	}
 	if (p === "/api/books/js/catalog" && method === "GET") {
 		try {
-			return jsonResponse(await js.jsCatalog(url.searchParams.get("page") || 1, url.searchParams.get("rows") || 15));
+			return jsonResponse(normList(await js.jsCatalog(url.searchParams.get("page") || 1, url.searchParams.get("rows") || 15)));
 		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
 	}
 	if (p === "/api/books/js/search" && method === "GET") {
 		try {
-			return jsonResponse(await js.jsSearch(url.searchParams.get("q") || "", url.searchParams.get("page") || 1, url.searchParams.get("rows") || 30));
+			return jsonResponse(normList(await js.jsSearch(url.searchParams.get("q") || "", url.searchParams.get("page") || 1, url.searchParams.get("rows") || 30)));
 		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
 	}
 	if (p === "/api/books/js/meta" && method === "GET") {
@@ -1336,12 +1341,12 @@ async function handleApi(request, state) {
 	}
 	if (p === "/api/books/hn/catalog" && method === "GET") {
 		try {
-			return jsonResponse(await hn.hnCatalog(url.searchParams.get("page") || 1, url.searchParams.get("rows") || 50));
+			return jsonResponse(normList(await hn.hnCatalog(url.searchParams.get("page") || 1, url.searchParams.get("rows") || 50)));
 		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
 	}
 	if (p === "/api/books/hn/search" && method === "GET") {
 		try {
-			return jsonResponse(await hn.hnSearch(url.searchParams.get("q") || "", url.searchParams.get("page") || 1, url.searchParams.get("rows") || 50));
+			return jsonResponse(normList(await hn.hnSearch(url.searchParams.get("q") || "", url.searchParams.get("page") || 1, url.searchParams.get("rows") || 50)));
 		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
 	}
 	if (p === "/api/books/hn/meta" && method === "GET") {

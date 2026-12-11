@@ -548,6 +548,7 @@ window.__ModuleLoader__.load({
       const [nlcPageLoading, setNlcPageLoading] = React.useState(false);
       // Multi-library source switcher (weekly index from dsh-library-sources)
       const [libSources, setLibSources] = React.useState([]);
+      const [srcNotice, setSrcNotice] = React.useState('');
       const [libSourceId, setLibSourceId] = React.useState('nlc');
       const [libSourceMeta, setLibSourceMeta] = React.useState({ updatedAt: null, origin: null });
       // Read-aloud: host edge-tts audio, with the browser's Web Speech as fallback.
@@ -580,6 +581,43 @@ window.__ModuleLoader__.load({
       }, []);
 
       React.useEffect(() => { void loadList(); }, [loadList]);
+
+      // ---- Session restore: keep the online-reading view across panel remounts ----
+      // Leaving to chat and coming back remounts the panel; localStorage keeps the
+      // last online-reading position so the user lands where they left off.
+      const UI_STATE_KEY = 'dsh.books.panel.view';
+      const readUiState = () => {
+        try {
+          const raw = globalThis.localStorage && globalThis.localStorage.getItem(UI_STATE_KEY);
+          const s = raw ? JSON.parse(raw) : null;
+          return s && typeof s === 'object' ? s : null;
+        } catch { return null; }
+      };
+      const savedUi = readUiState();
+      // After restoring a book, jump straight back to the page the user was reading.
+      const restorePageRef = React.useRef(savedUi && savedUi.nlcPageNo > 1 ? savedUi.nlcPageNo : 0);
+      const restoreSourceRef = React.useRef(savedUi && savedUi.nlcBook ? savedUi.nlcBook : null);
+      const restoredRef = React.useRef(false);
+      const loadedBookRef = React.useRef('');
+      // Apply the saved view once on mount. setState during render would re-render on
+      // every pass (nlcBook is a fresh object), so the restore lives in an effect.
+      React.useEffect(() => {
+        if (restoredRef.current) return;
+        restoredRef.current = true;
+        if (!savedUi) return;
+        if (savedUi.mode === 'online' || savedUi.mode === 'local') setMode(savedUi.mode);
+        if (typeof savedUi.libSourceId === 'string' && savedUi.libSourceId) setLibSourceId(savedUi.libSourceId);
+        if (typeof savedUi.nlcQuery === 'string') setNlcQuery(savedUi.nlcQuery);
+        if (savedUi.nlcBook && typeof savedUi.nlcBook === 'object' && savedUi.nlcBook.sourceId) setNlcBook(savedUi.nlcBook);
+      }, []);
+      // Persist the view on every change, but never overwrite the snapshot with the
+      // pre-restore defaults during the first commit.
+      const saveArmedRef = React.useRef(false);
+      React.useEffect(() => {
+        if (!saveArmedRef.current) { saveArmedRef.current = true; return; }
+        const snap = { mode, libSourceId, nlcQuery, nlcBook, nlcPageNo };
+        try { if (globalThis.localStorage) globalThis.localStorage.setItem(UI_STATE_KEY, JSON.stringify(snap)); } catch { /* quota or private mode */ }
+      }, [mode, libSourceId, nlcQuery, nlcBook, nlcPageNo]);
 
       // Ask the host once whether edge-tts is usable and which voices it has.
       React.useEffect(() => {
@@ -660,6 +698,16 @@ window.__ModuleLoader__.load({
         } catch (e) { setNlcStatus('error'); setErrorText(String(e && e.message || e)); }
         finally { setNlcLoading(false); }
       }, [libSourceId]);
+
+      // Restored into online mode with no book: repopulate the catalog once so the
+      // panel is not left showing an empty list.
+      const restoredModeRef = React.useRef(false);
+      React.useEffect(() => {
+        if (restoredModeRef.current) return;
+        if (mode !== 'online' || !restoredRef.current) return;
+        restoredModeRef.current = true;
+        if (nlcList.length === 0 && !nlcBook) void nlcCatalog();
+      }, [mode, nlcList.length, nlcBook, nlcCatalog]);
 
       const nlcDoSearch = React.useCallback(async () => {
         const q = nlcQuery.trim();
@@ -763,9 +811,23 @@ window.__ModuleLoader__.load({
         finally { setNlcPageLoading(false); }
       }, [nlcBook, libSourceId]);
 
-      // Load page 1 whenever a book is opened.
+      // Opening a book loads its first page — or, right after a session restore,
+      // the page the user had been reading.
       React.useEffect(() => {
-        if (nlcBook) void nlcLoadPage(1);
+        if (!nlcBook) return;
+        const key = String(nlcBook.sourceId) + '|' + String(nlcBook.id || '') + '|' + String(nlcBook.volume || '');
+        const savedBook = restoreSourceRef.current;
+        const want = restorePageRef.current;
+        const same = want > 0 && savedBook
+          && nlcBook.sourceId === savedBook.sourceId
+          && String(nlcBook.id || '') === String(savedBook.id || '')
+          && String(nlcBook.volume || '') === String(savedBook.volume || '');
+        // Never re-load page 1 for a book that is already being shown (the restore
+        // path and a re-run of this effect would otherwise race).
+        if (!same && loadedBookRef.current === key) return;
+        loadedBookRef.current = key;
+        if (want > 0) restorePageRef.current = 0;
+        void nlcLoadPage(same ? want : 1);
       }, [nlcBook, nlcLoadPage]);
 
       // Left/Right arrow keys flip pages: image mode flips one scanned page,
@@ -1380,7 +1442,7 @@ window.__ModuleLoader__.load({
               h('span', { style: { fontSize: 12, color: C.muted, marginRight: 4 } }, t('libSources') + ':'),
               libSources.map((s) => {
                 // Locally installed adapters can make a stale index entry readable.
-                const localAdapters = { nlc: true, guangdong: true, shaanxi: true, jiangsu: true, hunan: true, baotu: true, qinhai: true, 'nlc-guji': true };
+                const localAdapters = { nlc: true, guangdong: true, shaanxi: true, jiangsu: true, hunan: true, baotu: true, qinhai: true, 'nlc-guji': true, hubei: true, gansu: true };
                 const ready = (s.adapter && s.adapter !== 'none') || Boolean(localAdapters[s.id]);
                 const health = s.health && typeof s.health.ok === 'boolean' ? s.health.ok : null;
                 const streak = s.health && Number.isFinite(s.health.okStreak) && s.health.okStreak > 0 ? s.health.okStreak : 0;
@@ -1389,16 +1451,21 @@ window.__ModuleLoader__.load({
                 const flagged = health === false || streak >= 2;
                 const active = libSourceId === s.id;
                 const chipTip = [
-                  ready ? (s.name + (s.adapterNote ? '\n' + s.adapterNote : '')) : t('libSourceNoAdapter'),
+                  ready ? (s.name + (s.adapterNote ? '\n' + s.adapterNote : '')) : (s.name + '\n' + (s.adapterNote || t('libSourceNoAdapter'))),
                   flagged ? ('\n' + t('libSourceFlagged').replace('{n}', String(health === false && streak === 0 ? 1 : streak))) : '',
                   probedFrom ? ('\n' + t('libSourceHealth').replace('{n}', probedFrom)) : '',
                 ].join('');
                 return h('div', {
                   key: s.id,
-                  className: 'books-src-chip' + (active ? ' active' : '') + (ready ? '' : ' disabled') + (flagged ? ' flagged' : ''),
+                  className: 'books-src-chip' + (active ? ' active' : '') + (ready ? '' : ' disabled') + (ready && flagged ? ' flagged' : ''),
                   title: chipTip || undefined,
                   onClick: () => {
-                    if (!ready) return;
+                    if (!ready) {
+                      // Candidate source with no adapter: explain instead of doing nothing.
+                      setSrcNotice((s.name || s.id) + ' · ' + (s.adapterNote || t('libSourceNoAdapter')));
+                      return;
+                    }
+                    setSrcNotice('');
                     setLibSourceId(s.id);
                     setNlcBook(null); setNlcPageData(null); setNlcList([]);
                     void nlcCatalog(s.id);
@@ -1409,11 +1476,12 @@ window.__ModuleLoader__.load({
                     h('i', { className: 'books-src-dot' + (health === true ? ' ok' : health === false ? ' bad' : '') }),
                     ready ? t('libSourceActive') : t('libSourceCandidate'),
                   ),
-                  flagged && h('span', { className: 'books-src-flag' }, '⚠ ' + streak),
+                  flagged && ready && h('span', { className: 'books-src-flag' }, '⚠ ' + streak),
                 );
               }),
               h('button', { className: 'books-btn', style: { marginLeft: 4 }, onClick: () => void loadSources(true) }, t('libSourceRefresh')),
             ),
+            srcNotice && h('div', { className: 'books-hint', style: { marginTop: 4 } }, srcNotice),
             libSourceMeta.updatedAt && h('div', { className: 'books-nlc-disclaimer' },
               t('libSourcesHint').replace('{d}', String(libSourceMeta.updatedAt).slice(0, 10))
               + (libSourceMeta.origin ? ' · ' + t('libSourceOrigin').replace('{n}', libSourceMeta.origin) : ''),
