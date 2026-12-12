@@ -1,5 +1,5 @@
 /**
- * @local/books — library source index bridge.
+ * dsh-books-plugin — library source index bridge.
  *
  * Reads the weekly-published dist/sources.json from the dsh-library-sources
  * project and exposes it to the online-library UI, so the panel can list many

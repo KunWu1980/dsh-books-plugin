@@ -1,5 +1,5 @@
 /**
- * @local/books — National Library of China (NLC) public-domain reader bridge.
+ * dsh-books-plugin — National Library of China (NLC) public-domain reader bridge.
  *
  * Talks to the anonymous, public "民国地方文献知识库" (Republican-era local
  * gazetteers) API at mg.nlc.cn. Everything here is read-only browsing: no

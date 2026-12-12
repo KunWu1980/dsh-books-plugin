@@ -1,5 +1,5 @@
 /**
- * @local/books — Host side.
+ * dsh-books-plugin — Host side.
  *
  * Owns the book library on disk, extracts text with the bundled Python,
  * registers exact /api/books/* Fetch routes for the browser panel, and

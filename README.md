@@ -1,4 +1,4 @@
-# @local/books — 书架插件 for DeepSeek Harness
+# dsh-books-plugin — 书架插件 for DeepSeek Harness
 
 一个在 [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) 内**阅读和管理本地书库**的插件。侧边栏提供独立的「书架」面板，支持 TXT / EPUB / PDF / AZW3 / DOC / DOCX（以及 MOBI / AZW）。
 
@@ -80,6 +80,9 @@ DRM 加密的书籍不支持。
 
 ## 版本更新
 
+### 1.3.0 — 2026-12-12
+- 🏷️ **包名改为 `dsh-books-plugin`**（原 `@local/books`）：与 GitHub 仓库、插件市场条目同名，插件雷达与插件列表不再显示旧名。
+- ⚠️ 升级须知：模块标识变了，旧安装需卸载后按新包名重装一次；书库位置、阅读进度与缓存数据仍在 `~/.dsh/books-plugin/`，不受影响。
 ### 1.2.4 — 2026-12-11
 - 🐞 **修复江苏、湖南「没资源」**：两个适配器返回 `{ total, list }`，而面板按 `{ ok, total, books }` 读取，书目列表恒为空。宿主侧现在统一归一化这两个馆的目录/检索响应（adapter 自身接口未变）。
 - 🔁 **修复返回对话再进入后视图被重置**：面板会把上次的「本地书架 / 在线图书馆」标签、所选馆源、检索词、正在阅读的书与页码写入 `localStorage`，重新打开时原位恢复；在线模式下若书目列表为空会自动补拉一次目录。

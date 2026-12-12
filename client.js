@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/books',
+  id: 'dsh-books-plugin',
   factory(require) {
     const React = require('react');
     const h = React.createElement;

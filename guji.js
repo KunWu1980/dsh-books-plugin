@@ -1,5 +1,5 @@
 /**
- * @local/books — 国家图书馆《中华古籍资源库》read-only adapter.
+ * dsh-books-plugin — 国家图书馆《中华古籍资源库》read-only adapter.
  *
  * Source: read.nlc.cn (国家图书馆 / 国家古籍保护中心), anonymous access.
  * Covers 善本古籍, 普通古籍, 方志, 家谱, 碑帖 etc. — ~10 万部/件 open images.

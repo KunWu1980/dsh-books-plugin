@@ -1,5 +1,5 @@
 /**
- * @local/books — Shaanxi provincial library (陕西省图书馆) historical documents bridge.
+ * dsh-books-plugin — Shaanxi provincial library (陕西省图书馆) historical documents bridge.
  *
  * Talks to the anonymous, read-only "陕西省历史文献数据库" at
  * lswxsjk.sxlib.org.cn (rare books / Shaanxi gazetteers / Republican newspapers).

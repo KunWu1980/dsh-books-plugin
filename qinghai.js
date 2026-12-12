@@ -1,5 +1,5 @@
 /**
- * @local/books — Qinghai (青海省图书馆 · 地方史志) read-only adapter.
+ * dsh-books-plugin — Qinghai (青海省图书馆 · 地方史志) read-only adapter.
  *
  * Source: 青海文旅资源共享平台 (crrs.renrentong.cn/qhfz), hosted by 青海省图书馆.
  * Tech: ASP.NET WebForms + jQuery; anonymous JSON API + direct image links.

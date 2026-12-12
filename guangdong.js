@@ -1,5 +1,5 @@
 /**
- * @local/books — Guangdong provincial library (Sun Yat-sen Library) reader bridge.
+ * dsh-books-plugin — Guangdong provincial library (Sun Yat-sen Library) reader bridge.
  *
  * Talks to the anonymous, read-only "广东通志" digitisation API at
  * 183.63.187.55 (the platform behind zslib.com.cn open resources). Everything
