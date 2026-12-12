@@ -80,6 +80,10 @@ DRM 加密的书籍不支持。
 
 ## 版本更新
 
+### 1.3.1 — 2026-12-12
+- 🐞 **修复 PDF/EPUB/DOCX 全部提示「没有可提取文本」**：DSH 运行时目录由 dsh-primary-runtime 改名为 dsh-next-primary-runtime，插件 indPython() 旧路径失效后回落到系统 Python（缺 pypdf/ebooklib/docx），导致提取全部失败。现自动扫描 ~/.dsh/dsh-runtimes/ 下所有运行时并优先选择带依赖的那一个。
+- 🧹 磁盘缓存中此前保存的失败结果会被自动识别并清除并重新提取，无需手动清空缓存。
+
 ### 1.3.0 — 2026-12-12
 - 🏷️ **包名改为 `dsh-books-plugin`**（原 `@local/books`）：与 GitHub 仓库、插件市场条目同名，插件雷达与插件列表不再显示旧名。
 - ⚠️ 升级须知：模块标识变了，旧安装需卸载后按新包名重装一次；书库位置、阅读进度与缓存数据仍在 `~/.dsh/books-plugin/`，不受影响。

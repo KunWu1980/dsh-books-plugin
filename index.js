@@ -273,14 +273,30 @@ function moveLibrary(oldRoot, newRoot) {
 }
 
 function findPython(configured) {
+	// DSH renamed its runtime from dsh-primary-runtime to dsh-next-primary-runtime.
+	// Discover every installed runtime so a version bump never silently falls back
+	// to a system "python" that lacks pypdf/ebooklib.
+	const runtimeRoot = path.join(homedir(), ".dsh", "dsh-runtimes");
+	const runtimePythons = [];
+	try {
+		for (const dir of readdirSync(runtimeRoot, { withFileTypes: true })) {
+			if (!dir.isDirectory()) continue;
+			const exe = path.join(runtimeRoot, dir.name, "dependencies", "python", "python.exe");
+			if (existsSync(exe)) runtimePythons.push(exe);
+		}
+	} catch { /* no runtime dir */ }
 	const candidates = [
 		configured,
 		process.env.BOOKS_PYTHON,
-		path.join(homedir(), ".dsh", "dsh-runtimes", "dsh-primary-runtime", "dependencies", "python", "python.exe"),
+		// Prefer the newest runtime name; keep the legacy path for old installs.
+		path.join(runtimeRoot, "dsh-next-primary-runtime", "dependencies", "python", "python.exe"),
+		path.join(runtimeRoot, "dsh-primary-runtime", "dependencies", "python", "python.exe"),
+		...runtimePythons,
 		"python",
 	].filter((item) => typeof item === "string" && item.length > 0);
 	for (const candidate of candidates) {
-		if (candidate === "python" || existsSync(candidate)) return candidate;
+		if (candidate === "python") continue; // try system python only as a last resort
+		if (existsSync(candidate)) return candidate;
 	}
 	return "python";
 }
@@ -609,9 +625,18 @@ function extractBook(config, id) {
 	if (existsSync(cacheFile)) {
 		try {
 			const cached = JSON.parse(readFileSync(cacheFile, "utf8"));
-			cached.id = id;
-			extractCache.set(cacheKey, cached);
-			return cached;
+			// A previous run may have cached a failed extraction (e.g. the host
+			// swapped Python runtimes and pypdf/ebooklib were missing). Never
+			// serve that as the final answer — re-extract with the current Python.
+			const failed = !cached.chapters || cached.chapters.length === 0
+				&& /Extraction failed|ModuleNotFoundError|No module named/i.test(String(cached.warning || ""));
+			if (failed) {
+				try { unlinkSync(cacheFile); } catch { /* best effort */ }
+			} else {
+				cached.id = id;
+				extractCache.set(cacheKey, cached);
+				return cached;
+			}
 		} catch { /* corrupt cache file — fall through to re-extract */ }
 	}
 
