@@ -29,6 +29,13 @@ const RENDERER = path.join(here, "render_page.py");
 const PAGE_CACHE = path.join(homedir(), ".dsh", "books-plugin", "page-cache");
 const EXTRACT_CACHE_DIR = path.join(homedir(), ".dsh", "books-plugin", "extract-cache");
 const CONFIG_FILE = path.join(homedir(), ".dsh", "books-plugin", "config.json");
+// Python packages the extractor needs but the DSH runtime does not ship (it
+// carries pypdf and python-docx only). Installed into a plugin-private folder
+// so a DSH upgrade cannot strip them again:
+//   pymupdf  -> render_page.py, page images for scanned PDFs
+//   ebooklib -> EPUB spine/HTML parsing
+const PY_LIB_DIR = path.join(homedir(), ".dsh", "books-plugin", "pylib");
+const PY_LIB_MODULES = ["fitz", "ebooklib"];
 // The library starts unset on purpose: until the user picks a folder the shelf
 // is empty and shows a hint, instead of silently pointing at ~/Books (which is
 // how a lost config.json used to masquerade as an empty-but-working library).
@@ -299,6 +306,38 @@ function findPython(configured) {
 		if (existsSync(candidate)) return candidate;
 	}
 	return "python";
+}
+
+/** True when the plugin-private Python packages are present. */
+function pythonLibsReady() {
+	return PY_LIB_MODULES.every((m) => existsSync(path.join(PY_LIB_DIR, m)));
+}
+
+/**
+ * Install the packages the DSH runtime does not ship into PY_LIB_DIR.
+ * `--no-deps` keeps numpy/lxml out of the private folder: PYTHONPATH would
+ * otherwise shadow the runtime's own (older, matched) numpy used by pandas.
+ */
+function installPythonLibs(python) {
+	if (pythonLibsReady()) return { ok: true, installed: false };
+	mkdirSync(PY_LIB_DIR, { recursive: true });
+	const r = spawnSync(python, ["-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location", "--no-deps", "--target", PY_LIB_DIR, "pymupdf", "ebooklib"], {
+		encoding: "utf8",
+		maxBuffer: 16 * 1024 * 1024,
+		timeout: 300000,
+		killSignal: "SIGKILL",
+		windowsHide: true,
+		env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+	});
+	return { ok: pythonLibsReady(), installed: true, error: r.error ? String(r.error) : (r.status === 0 ? "" : (r.stderr || r.stdout || "").slice(0, 300)) };
+}
+
+/** Environment for every Python child: private libs first, UTF-8 I/O. */
+function pythonEnv() {
+	const env = { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" };
+	const existing = env.PYTHONPATH ? String(env.PYTHONPATH).split(path.delimiter) : [];
+	if (existsSync(PY_LIB_DIR) && !existing.includes(PY_LIB_DIR)) env.PYTHONPATH = [PY_LIB_DIR, ...existing].join(path.delimiter);
+	return env;
 }
 
 // ---------------------------------------------------------------------------
@@ -641,13 +680,14 @@ function extractBook(config, id) {
 	}
 
 	const python = findPython(config.python);
+	if (!pythonLibsReady()) installPythonLibs(python);
 	const r = spawnSync(python, ["-u", EXTRACTOR, abs], {
 		encoding: "utf8",
 		maxBuffer: 128 * 1024 * 1024,
 		timeout: 120000,
 		killSignal: "SIGKILL",
 		windowsHide: true,
-		env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+		env: pythonEnv(),
 	});
 	if (r.error) throw r.error;
 	let result;
@@ -721,13 +761,14 @@ function renderPage(config, id, pageNo, zoom) {
 	const out = path.join(outDir, digest + ".png");
 	if (existsSync(out)) return out;
 	const python = findPython(config.python);
+	if (!pythonLibsReady()) installPythonLibs(python);
 	const r = spawnSync(python, ["-u", RENDERER, abs, String(p), out, String(z)], {
 		encoding: "utf8",
 		maxBuffer: 16 * 1024 * 1024,
 		timeout: 60000,
 		killSignal: "SIGKILL",
 		windowsHide: true,
-		env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+		env: pythonEnv(),
 	});
 	if (r.error) throw r.error;
 	if (!existsSync(out)) throw new Error("Page render failed: " + (r.stderr || r.stdout || "").slice(0, 300));

@@ -80,6 +80,10 @@ DRM 加密的书籍不支持。
 
 ## 版本更新
 
+### 1.3.2 — 2026-12-19
+- 🐛 **修复扫描版 PDF 仍打不开 / EPUB 全部失败**：DSH 新版运行时只带 `pypdf` 与 `python-docx`，缺 `pymupdf`（渲染页面图）和 `ebooklib`（解析 EPUB）。插件现在把这两个包装进私有目录 `~/.dsh/books-plugin/pylib`（`pip install --no-deps --target`，不污染运行时 numpy），并在提取/渲染子进程里注入 `PYTHONPATH`；缺包时首次使用自动补装，DSH 升级不再清空。
+- 🐛 扫描版 PDF 现在正常走图片阅读（左右翻页），不再只弹「没有可提取的文本」。
+
 ### 1.3.1 — 2026-12-12
 - 🐞 **修复 PDF/EPUB/DOCX 全部提示「没有可提取文本」**：DSH 运行时目录由 dsh-primary-runtime 改名为 dsh-next-primary-runtime，插件 indPython() 旧路径失效后回落到系统 Python（缺 pypdf/ebooklib/docx），导致提取全部失败。现自动扫描 ~/.dsh/dsh-runtimes/ 下所有运行时并优先选择带依赖的那一个。
 - 🧹 磁盘缓存中此前保存的失败结果会被自动识别并清除并重新提取，无需手动清空缓存。
