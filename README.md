@@ -80,6 +80,12 @@ DRM 加密的书籍不支持。
 
 ## 版本更新
 
+### 1.3.3 — 2026-12-25
+- **设计基线与可访问性**：只使用公开主题 token；辅助字号不低于 12px 并随宿主缩放；状态色不再作正文色；移除输入框 `outline:none` 保留键盘焦点环；所有按钮显式 `type="button"`；本地/在线模式切换补 `aria-pressed` 与分组；根节点随加载置 `aria-busy`；消息区 `role=status`、错误 `role=alert`。
+- **分类删除确认**：从原生 `window.confirm` 改为面板内 `alertdialog`（取消优先），并补中英文说明。
+- **稳定性**：`/api/books/*` 请求加 120 秒超时，避免宿主无响应时界面一直卡住。
+- **测试**：contract 4 项 + 设计基线静态守卫 5 项 = 9 项离线测试全过。
+
 ### 1.3.2 — 2026-12-19
 - 🐛 **修复扫描版 PDF 仍打不开 / EPUB 全部失败**：DSH 新版运行时只带 `pypdf` 与 `python-docx`，缺 `pymupdf`（渲染页面图）和 `ebooklib`（解析 EPUB）。插件现在把这两个包装进私有目录 `~/.dsh/books-plugin/pylib`（`pip install --no-deps --target`，不污染运行时 numpy），并在提取/渲染子进程里注入 `PYTHONPATH`；缺包时首次使用自动补装，DSH 升级不再清空。
 - 🐛 扫描版 PDF 现在正常走图片阅读（左右翻页），不再只弹「没有可提取的文本」。

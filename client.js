@@ -42,6 +42,7 @@ window.__ModuleLoader__.load({
       deleteFile: '从书架移除并删除本地文件', deleteFileNote: '书籍记录和书库目录中的文件都会被永久删除，此操作不可撤销。',
       deleteDone: '已从书架移除《{n}》', deleteFileDone: '已删除《{n}》及其本地文件', deleteFailed: '删除失败',
       confirmDelete: '确认删除', deleteWarn: '此操作不可撤销，请谨慎选择。',
+      deleteCategoryNote: '删除分类只移除归类，书籍文件保留在书库中。',
       typography: '排版', typoPreset: '预设', typoGov: '公文标准 22×28', typoComfort: '舒适', typoCompact: '紧凑', typoLarge: '大字', typoAuto: '自适应屏幕',
       typoLines: '每页行数', typoChars: '每行字数', typoLineHeight: '行距', typoFont: '字体',
       typoIndent: '首行缩进 2 字', typoJustify: '两端对齐',
@@ -138,6 +139,7 @@ window.__ModuleLoader__.load({
       deleteFile: 'Remove from shelf and delete local file', deleteFileNote: 'Both the shelf record and the file in the library folder are permanently deleted. This cannot be undone.',
       deleteDone: 'Removed "{n}" from the shelf', deleteFileDone: 'Deleted "{n}" and its local file', deleteFailed: 'Delete failed',
       confirmDelete: 'Confirm delete', deleteWarn: 'This cannot be undone; please choose carefully.',
+      deleteCategoryNote: 'Deleting a category only removes the grouping; book files stay in the library.',
       typography: 'Typography', typoPreset: 'Preset', typoGov: 'Official 22×28', typoComfort: 'Comfort', typoCompact: 'Compact', typoLarge: 'Large', typoAuto: 'Fit screen',
       typoLines: 'Lines per page', typoChars: 'Characters per line', typoLineHeight: 'Line spacing', typoFont: 'Typeface',
       typoIndent: 'Indent first line (2em)', typoJustify: 'Justify',
@@ -207,30 +209,30 @@ window.__ModuleLoader__.load({
       border: 'var(--dsw-alias-border-l2)',
       text: 'var(--dsw-alias-label-primary)',
       muted: 'var(--dsw-alias-label-secondary)',
-      faint: 'var(--dsw-alias-label-tertiary)',
+      faint: 'var(--dsw-alias-label-secondary)',
       brand: 'var(--dsw-alias-brand-primary)',
       error: 'var(--dsw-alias-state-error-primary)',
     };
 
     const STYLES = `
-      .books-root{height:100%;box-sizing:border-box;background:${C.bg};color:${C.text};display:flex;flex-direction:column;font-size:14px;}
+      .books-root{height:100%;box-sizing:border-box;background:${C.bg};color:${C.text};display:flex;flex-direction:column;font-size:max(12px,1em);}
       .books-mode-tabs{display:flex;gap:2px;padding:2px;background:${C.layer1};border-radius:8px;}
       .books-mode-tab{padding:5px 12px;border:none;border-radius:6px;background:transparent;color:${C.muted};font-size:13px;cursor:pointer;white-space:nowrap;}
-      .books-mode-tab.active{background:${C.brand};color:#fff;font-weight:600;}
+      .books-mode-tab.active{background:${C.brand};color:${C.bg};font-weight:600;}
       .books-src-strip{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 0 4px;}
       .books-src-chip{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:1px solid ${C.border};border-radius:8px;background:${C.layer1};cursor:pointer;min-width:96px;}
       .books-src-chip:hover{border-color:${C.brand};}
       .books-src-chip.active{border-color:${C.brand};background:${C.layer2};}
       .books-src-chip.disabled{opacity:.55;cursor:not-allowed;}
       .books-src-name{font-size:13px;font-weight:600;}
-      .books-src-badge{font-size:10px;color:${C.muted};display:flex;align-items:center;gap:4px;}
+      .books-src-badge{font-size:12px;color:${C.muted};display:flex;align-items:center;gap:4px;}
       .books-src-badge.ready{color:${C.brand};}
       .books-src-dot{width:6px;height:6px;border-radius:50%;background:${C.muted};}
       .books-src-dot.ok{background:#2e9b5b;}
       .books-src-dot.bad{background:${C.error};}
       .books-src-chip{border-color:${C.border};}
       .books-src-chip.flagged{border-color:${C.error};}
-      .books-src-flag{font-size:10px;color:${C.error};font-weight:600;margin-left:6px;}
+      .books-src-flag{font-size:12px;color:${C.muted};font-weight:600;margin-left:6px;}
       .books-nlc-search{display:flex;gap:8px;margin-bottom:10px;}
       .books-nlc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;}
       .books-nlc-card{padding:12px;border:1px solid ${C.border};border-radius:8px;background:${C.layer1};cursor:pointer;}
@@ -240,7 +242,7 @@ window.__ModuleLoader__.load({
       .books-nlc-page-wrap{display:flex;flex-direction:column;gap:10px;overflow:auto;}
       .books-nlc-page-img{max-width:100%;width:100%;border:1px solid ${C.border};border-radius:6px;background:${C.layer2};}
       .books-nlc-ocr{padding:10px 12px;border:1px solid ${C.border};border-radius:8px;background:${C.layer1};font-size:13px;line-height:1.8;white-space:pre-wrap;max-height:280px;overflow:auto;}
-      .books-nlc-disclaimer{font-size:11px;color:${C.faint};padding:8px 0;line-height:1.5;}
+      .books-nlc-disclaimer{font-size:12px;color:${C.faint};padding:8px 0;line-height:1.5;}
       .books-head{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid ${C.border};flex:none;}
       .books-title{font-size:17px;font-weight:600;flex:1;}
       .books-btn{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:5px 12px;cursor:pointer;font-size:13px;}
@@ -250,21 +252,21 @@ window.__ModuleLoader__.load({
       .books-btn:disabled{opacity:.5;cursor:not-allowed;}
       .books-body{flex:1;overflow:auto;padding:16px 20px;}
       .books-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
-      .books-input{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;min-width:220px;outline:none;}
+      .books-input{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;min-width:220px;}
       .books-input:focus{border-color:${C.brand};}
       .books-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
       .books-card{border:1px solid ${C.border};background:${C.layer1};border-radius:10px;padding:14px;cursor:pointer;transition:border-color .15s;}
       .books-card:hover{border-color:${C.brand};}
       .books-card-title{font-weight:600;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .books-card-meta{font-size:12px;color:${C.muted};}
-      .books-badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:${C.layer2};border:1px solid ${C.border};margin-right:6px;text-transform:uppercase;}
+      .books-badge{display:inline-block;font-size:12px;padding:1px 6px;border-radius:4px;background:${C.layer2};border:1px solid ${C.border};margin-right:6px;text-transform:uppercase;}
       .books-empty,.books-loading,.books-error{padding:40px 0;text-align:center;color:${C.muted};}
       .books-error{color:${C.error};}
       .books-reader{max-width:760px;margin:0 auto;}
       .books-reader-title{font-size:22px;font-weight:600;margin-bottom:4px;}
       .books-reader-author{font-size:13px;color:${C.muted};margin-bottom:16px;}
       .books-chapterbar{display:flex;gap:8px;align-items:center;margin-bottom:18px;flex-wrap:wrap;}
-      .books-chapter-select{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;max-width:420px;outline:none;cursor:pointer;}
+      .books-chapter-select{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;max-width:420px;cursor:pointer;}
       .books-chapter-select:focus{border-color:${C.brand};}
       .books-chapter-all{border:1px solid ${C.border};background:${C.layer1};color:${C.muted};border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap;}
       .books-chapter-all.active{border-color:${C.brand};color:${C.brand};}
@@ -280,7 +282,7 @@ window.__ModuleLoader__.load({
       .books-tts-bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
       .books-tts-label{font-size:12px;color:${C.muted};}
       .books-tts-value{font-size:12px;color:${C.muted};min-width:38px;text-align:right;}
-      .books-tts-hint{font-size:11px;color:${C.faint};}
+      .books-tts-hint{font-size:12px;color:${C.faint};}
       .books-tts-range{width:110px;accent-color:${C.brand};}
       .books-tts-active{background:rgba(64,128,255,.15);border-radius:4px;box-shadow:inset 3px 0 0 ${C.brand};}
       .books-typo-panel{border:1px solid ${C.border};background:${C.layer1};border-radius:8px;padding:12px;margin-bottom:14px;}
@@ -291,13 +293,13 @@ window.__ModuleLoader__.load({
       .books-typo-preset:hover{border-color:${C.brand};color:${C.brand};}
       .books-typo-preset.active{border-color:${C.brand};color:${C.brand};font-weight:600;}
       .books-typo-range{flex:1;min-width:120px;accent-color:${C.brand};}
-      .books-typo-num{width:64px;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:4px 8px;font-size:12px;outline:none;}
+      .books-typo-num{width:64px;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:4px 8px;font-size:12px;}
       .books-typo-num:focus{border-color:${C.brand};}
-      .books-typo-select{border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:4px 8px;font-size:12px;outline:none;cursor:pointer;}
-      .books-typo-note{font-size:11px;color:${C.faint};line-height:1.6;margin-top:4px;}
+      .books-typo-select{border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;}
+      .books-typo-note{font-size:12px;color:${C.faint};line-height:1.6;margin-top:4px;}
       .books-warn{background:${C.layer2};border:1px solid ${C.border};border-radius:6px;padding:10px 12px;color:${C.muted};font-size:13px;margin-bottom:16px;}
       .books-import-box{border:1px solid ${C.border};background:${C.layer1};border-radius:8px;padding:12px;margin-bottom:14px;}
-      .books-import-box textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:8px;font-size:13px;outline:none;}
+      .books-import-box textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:8px;font-size:13px;}
       .books-hint{font-size:12px;color:${C.faint};margin-bottom:6px;}
       .books-row{display:flex;gap:8px;align-items:center;}
       .books-row input{flex:1;}
@@ -306,7 +308,7 @@ window.__ModuleLoader__.load({
       .books-picker-path{flex:1;min-width:0;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:8px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       .books-picker-path.empty{color:${C.faint};}
       .books-check{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:13px;color:${C.muted};cursor:pointer;}
-      .books-badge.small{font-size:10px;padding:0 5px;margin-left:6px;}
+      .books-badge.small{font-size:12px;padding:0 5px;margin-left:6px;}
       .books-msg{font-size:12px;color:${C.brand};margin-top:8px;}
       .books-pager{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 14px;}
       .books-page-label{font-size:13px;color:${C.muted};min-width:110px;text-align:center;}
@@ -318,18 +320,18 @@ window.__ModuleLoader__.load({
       .books-cat-item{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px;color:${C.muted};}
       .books-cat-item:hover{background:${C.layer2};}
       .books-cat-item.active{background:${C.layer2};color:${C.brand};font-weight:600;}
-      .books-cat-count{margin-left:auto;font-size:11px;color:${C.faint};}
+      .books-cat-count{margin-left:auto;font-size:12px;color:${C.faint};}
       .books-cat-sep{height:1px;background:${C.border};margin:10px 4px;}
       .books-cat-addrow{display:flex;gap:4px;margin-top:6px;}
-      .books-cat-addrow input{min-width:0;width:100%;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:5px 7px;font-size:12px;outline:none;}
+      .books-cat-addrow input{min-width:0;width:100%;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:5px 7px;font-size:12px;}
       .books-cat-addrow input:focus{border-color:${C.brand};}
-      .books-cat-rename{font-size:11px;color:${C.faint};margin-left:auto;padding:0 3px;}
+      .books-cat-rename{font-size:12px;color:${C.faint};margin-left:auto;padding:0 3px;}
       .books-content{flex:1;min-width:0;}
-      .books-cat-chip{border:1px solid ${C.border};background:${C.layer1};color:${C.muted};border-radius:12px;padding:2px 8px;font-size:11px;cursor:pointer;}
+      .books-cat-chip{border:1px solid ${C.border};background:${C.layer1};color:${C.muted};border-radius:12px;padding:2px 8px;font-size:12px;cursor:pointer;}
       .books-cat-chip.on{border-color:${C.brand};color:${C.brand};}
       .books-arrow-hint{font-size:12px;color:${C.faint};margin-top:10px;text-align:center;}
       .books-card-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
-      .books-card-btn{border:1px solid ${C.border};background:${C.layer1};color:${C.muted};border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;}
+      .books-card-btn{border:1px solid ${C.border};background:${C.layer1};color:${C.muted};border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer;}
       .books-card-btn:hover{border-color:${C.brand};color:${C.brand};}
       .books-card-btn.danger:hover{border-color:${C.error};color:${C.error};}
       .books-del-option{display:flex;gap:10px;align-items:flex-start;border:1px solid ${C.border};background:${C.bg};border-radius:8px;padding:10px 12px;margin:8px 0;cursor:pointer;}
@@ -339,18 +341,18 @@ window.__ModuleLoader__.load({
       .books-del-option.danger .books-del-radio{accent-color:${C.error};}
       .books-del-label{font-weight:600;font-size:13px;color:${C.text};}
       .books-del-note{font-size:12px;color:${C.faint};margin-top:2px;line-height:1.5;}
-      .books-del-warn{font-size:12px;color:${C.error};margin:8px 0;}
+      .books-del-warn{font-size:12px;color:${C.muted};border-left:3px solid ${C.error};padding-left:8px;margin:8px 0;}
       .books-theme-dots{display:flex;gap:6px;align-items:center;}
       .books-theme-dot{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;}
       .books-theme-dot.active{border-color:${C.brand};}
       .books-search-box{border:1px solid ${C.border};background:${C.layer1};border-radius:8px;padding:10px 12px;margin-bottom:12px;}
-      .books-search-input{width:100%;box-sizing:border-box;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;outline:none;}
+      .books-search-input{width:100%;box-sizing:border-box;border:1px solid ${C.border};background:${C.bg};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;}
       .books-search-input:focus{border-color:${C.brand};}
       .books-search-result{display:flex;gap:8px;align-items:flex-start;padding:6px 4px;border-bottom:1px solid ${C.border};font-size:12px;}
       .books-search-heading{color:${C.brand};white-space:nowrap;}
       .books-search-snippet{flex:1;color:${C.muted};line-height:1.5;}
-      .books-search-jump{border:1px solid ${C.border};background:${C.bg};color:${C.brand};border-radius:5px;padding:1px 7px;cursor:pointer;font-size:11px;white-space:nowrap;}
-      .books-progress-badge{display:inline-block;font-size:10px;color:${C.brand};border:1px solid ${C.brand};border-radius:10px;padding:0 6px;margin-left:6px;}
+      .books-search-jump{border:1px solid ${C.border};background:${C.bg};color:${C.brand};border-radius:5px;padding:1px 7px;cursor:pointer;font-size:12px;white-space:nowrap;}
+      .books-progress-badge{display:inline-block;font-size:12px;color:${C.brand};border:1px solid ${C.brand};border-radius:10px;padding:0 6px;margin-left:6px;}
       .books-bookbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}
     `;
 
@@ -483,7 +485,13 @@ window.__ModuleLoader__.load({
     }
 
     async function api(path, options) {
-      const r = await fetch('/api/books/' + path, options);
+      // A bounded request keeps a wedged host call from pinning the panel forever;
+      // callers may pass their own signal (TTS streams do) to opt out.
+      const opts = options || {};
+      const r = await fetch('/api/books/' + path, {
+        ...opts,
+        signal: opts.signal || AbortSignal.timeout(120000),
+      });
       const text = await r.text();
       let data;
       try { data = JSON.parse(text); } catch { throw new Error(text.slice(0, 200) || ('HTTP ' + r.status)); }
@@ -523,6 +531,7 @@ window.__ModuleLoader__.load({
       const [categorizeBook, setCategorizeBook] = React.useState(null); // book object
       const [deleteBook, setDeleteBook] = React.useState(null);   // book object pending deletion
       const [deleteMode, setDeleteMode] = React.useState('record'); // record|file
+      const [confirmDeleteCat, setConfirmDeleteCat] = React.useState(null); // category pending deletion
       // Typography
       const [typo, setTypo] = React.useState(TYPO_DEFAULT);
       const [layout, setLayout] = React.useState(null);   // computed px metrics
@@ -983,10 +992,16 @@ window.__ModuleLoader__.load({
       };
 
       const removeCategory = async (id) => {
-        if (!window.confirm) return; // no-op in restricted contexts
-        if (!window.confirm(t('deleteCategory') + '?')) return;
+        const cat = (categories || []).find((c) => c && c.id === id);
+        setConfirmDeleteCat(cat || { id, name: '' });
+      };
+
+      const doRemoveCategory = async () => {
+        if (!confirmDeleteCat) return;
+        const id = confirmDeleteCat.id;
         const data = await mutateCat('delete', { id });
         if (data && activeCat && activeCat.id === id) setActiveCat(null);
+        setConfirmDeleteCat(null);
       };
 
       const toggleBookCategory = async (book, catId) => {
@@ -1412,26 +1427,28 @@ window.__ModuleLoader__.load({
       // "all chapters" loads another batch).
       speechRef.current.speakAt = speakAt;
 
-      return h('div', { className: 'books-root' },
+      return h('div', { className: 'books-root', 'aria-busy': status === 'loading' ? 'true' : undefined },
         h('style', null, STYLES),
         h('div', { className: 'books-head' },
           h('div', { className: 'books-title' }, reader ? (reader.title || t('untitled')) : t('library')),
           reader
-            ? h('button', { className: 'books-btn', onClick: () => { stopSpeech(); setReader(null); setChapter(-1); void loadList(); } }, '‹ ' + t('back'))
+            ? h('button', { type: 'button', className: 'books-btn', onClick: () => { stopSpeech(); setReader(null); setChapter(-1); void loadList(); } }, '‹ ' + t('back'))
             : h(React.Fragment, null,
-                h('div', { className: 'books-mode-tabs' },
-                  h('button', {
+                h('div', { className: 'books-mode-tabs', role: 'group', 'aria-label': t('library') },
+                  h('button', { type: 'button',
                     className: 'books-mode-tab' + (mode === 'local' ? ' active' : ''),
+                    'aria-pressed': mode === 'local' ? 'true' : 'false',
                     onClick: () => setMode('local'),
                   }, '\uD83D\uDCDA ' + t('localLibrary')),
-                  h('button', {
+                  h('button', { type: 'button',
                     className: 'books-mode-tab' + (mode === 'online' ? ' active' : ''),
+                    'aria-pressed': mode === 'online' ? 'true' : 'false',
                     onClick: () => { setMode('online'); void loadSources(false); if (nlcList.length === 0 && !nlcBook) void nlcCatalog(); },
                   }, '\uD83C\uDFDB\uFE0F ' + t('onlineLibrary')),
                 ),
-                mode === 'local' && h('button', { className: 'books-btn', onClick: () => setShowImport((v) => !v) }, t('import')),
-                mode === 'local' && h('button', { className: 'books-btn', onClick: openSettings }, '⚙ ' + t('settings')),
-                mode === 'local' && h('button', { className: 'books-btn', onClick: () => void loadList() }, t('refresh')),
+                mode === 'local' && h('button', { type: 'button', className: 'books-btn', onClick: () => setShowImport((v) => !v) }, t('import')),
+                mode === 'local' && h('button', { type: 'button', className: 'books-btn', onClick: openSettings }, '⚙ ' + t('settings')),
+                mode === 'local' && h('button', { type: 'button', className: 'books-btn', onClick: () => void loadList() }, t('refresh')),
               ),
         ),
         h('div', { className: 'books-body' },
@@ -1479,7 +1496,7 @@ window.__ModuleLoader__.load({
                   flagged && ready && h('span', { className: 'books-src-flag' }, '⚠ ' + streak),
                 );
               }),
-              h('button', { className: 'books-btn', style: { marginLeft: 4 }, onClick: () => void loadSources(true) }, t('libSourceRefresh')),
+              h('button', { type: 'button', className: 'books-btn', style: { marginLeft: 4 }, onClick: () => void loadSources(true) }, t('libSourceRefresh')),
             ),
             srcNotice && h('div', { className: 'books-hint', style: { marginTop: 4 } }, srcNotice),
             libSourceMeta.updatedAt && h('div', { className: 'books-nlc-disclaimer' },
@@ -1507,13 +1524,13 @@ window.__ModuleLoader__.load({
             nlcBook
               ? h('div', { className: 'books-nlc-page-wrap' },
                   h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '6px 0' } },
-                    h('button', { className: 'books-btn', onClick: () => { setNlcBook(null); setNlcPageData(null); } }, '‹ ' + t('nlcBackList')),
+                    h('button', { type: 'button', className: 'books-btn', onClick: () => { setNlcBook(null); setNlcPageData(null); } }, '‹ ' + t('nlcBackList')),
                     h('span', { style: { fontWeight: 600 } }, nlcBook.title),
                   ),
                   h('div', { className: 'books-pager' },
-                    h('button', { className: 'books-btn', disabled: nlcPageNo <= 1 || nlcPageLoading, onClick: () => void nlcLoadPage(nlcPageNo - 1) }, '‹ ' + t('prevPage')),
+                    h('button', { type: 'button', className: 'books-btn', disabled: nlcPageNo <= 1 || nlcPageLoading, onClick: () => void nlcLoadPage(nlcPageNo - 1) }, '‹ ' + t('prevPage')),
                     h('span', { className: 'books-page-label' }, t('nlcPageOf').replace('{n}', nlcPageNo).replace('{total}', nlcBook.pageCount)),
-                    h('button', { className: 'books-btn', disabled: nlcPageNo >= nlcBook.pageCount || nlcPageLoading, onClick: () => void nlcLoadPage(nlcPageNo + 1) }, t('nextPage') + ' ›'),
+                    h('button', { type: 'button', className: 'books-btn', disabled: nlcPageNo >= nlcBook.pageCount || nlcPageLoading, onClick: () => void nlcLoadPage(nlcPageNo + 1) }, t('nextPage') + ' ›'),
                   ),
                   nlcBook.previewOnly && h('div', { className: 'books-hint' },
                     t('gjPreviewHint').replace('{n}', String(nlcBook.pageCount))),
@@ -1545,8 +1562,8 @@ window.__ModuleLoader__.load({
                       onChange: (e) => setNlcQuery(e.target.value),
                       onKeyDown: (e) => { if (e.key === 'Enter') void nlcDoSearch(); },
                     }),
-                    h('button', { className: 'books-btn', onClick: () => void nlcDoSearch(), disabled: nlcLoading }, t('nlcSearchBtn')),
-                    h('button', { className: 'books-btn', onClick: () => void nlcCatalog(), disabled: nlcLoading }, t('nlcCatalog')),
+                    h('button', { type: 'button', className: 'books-btn', onClick: () => void nlcDoSearch(), disabled: nlcLoading }, t('nlcSearchBtn')),
+                    h('button', { type: 'button', className: 'books-btn', onClick: () => void nlcCatalog(), disabled: nlcLoading }, t('nlcCatalog')),
                   ),
                   (nlcLoading || nlcStatus === 'loading') && h('div', { className: 'books-loading' }, t('nlcLoading')),
                   nlcStatus === 'error' && h('div', { className: 'books-error' }, t('nlcFail') + ': ' + errorText),
@@ -1567,7 +1584,7 @@ window.__ModuleLoader__.load({
           ),
           // ---- Local shelf ----
           mode === 'local' && status === 'loading' && h('div', { className: 'books-loading' }, t('loading')),
-          mode === 'local' && status !== 'loading' && errorText && h('div', { className: 'books-error' }, t('error') + ': ' + errorText),
+          mode === 'local' && status !== 'loading' && errorText && h('div', { className: 'books-error', role: 'alert' }, t('error') + ': ' + errorText),
           mode === 'local' && status === 'idle' && !reader && h('div', { className: 'books-main' },
             h('aside', { className: 'books-cats' },
               h('div', {
@@ -1588,7 +1605,7 @@ window.__ModuleLoader__.load({
                           if (e.key === 'Escape') setRenameCat(null);
                         },
                       }),
-                      h('button', { className: 'books-cat-rename', onClick: () => void saveRename() }, '\u2713'),
+                      h('button', { type: 'button', className: 'books-cat-rename', onClick: () => void saveRename() }, '\u2713'),
                     )
                   : h('div', {
                       key: c.id,
@@ -1597,10 +1614,14 @@ window.__ModuleLoader__.load({
                     },
                       h('span', null, '\uD83C\uDFF7 ' + c.name),
                       h('span', { className: 'books-cat-count' }, c.count),
-                      h('button', {
+                      h('button', { type: 'button',
                         className: 'books-cat-rename', title: t('renameCategory'),
                         onClick: (e) => { e.stopPropagation(); setRenameCat({ id: c.id, name: c.name }); },
                       }, '\u270E'),
+                      h('button', {
+                        type: 'button', className: 'books-cat-rename', title: t('deleteCategory'),
+                        onClick: (e) => { e.stopPropagation(); removeCategory(c.id); },
+                      }, '\u00D7'),
                     ),
               ),
               customCats.length === 0 && h('div', { className: 'books-hint', style: { padding: '0 8px' } }, t('noCustomYet')),
@@ -1610,9 +1631,21 @@ window.__ModuleLoader__.load({
                   onChange: (e) => setNewCatName(e.target.value),
                   onKeyDown: (e) => { if (e.key === 'Enter') void createCategory(); },
                 }),
-                h('button', { className: 'books-btn', title: t('createCategory'), onClick: () => void createCategory() }, '+'),
+                h('button', { type: 'button', className: 'books-btn', title: t('createCategory'), onClick: () => void createCategory() }, '+'),
               ),
               h('div', { className: 'books-cat-sep' }),
+              confirmDeleteCat && h('div', { className: 'books-settings-box', role: 'alertdialog', 'aria-label': t('deleteCategory') },
+                h('div', { style: { fontWeight: 600, marginBottom: 4 } },
+                  t('deleteCategory') + ': ' + (confirmDeleteCat.name || '')),
+                h('div', { className: 'books-hint' }, t('deleteCategoryNote') || t('deleteWarn')),
+                h('div', { style: { display: 'flex', gap: 8, marginTop: 8 } },
+                  h('button', { type: 'button', className: 'books-btn', onClick: () => setConfirmDeleteCat(null) }, t('cancel')),
+                  h('button', {
+                    type: 'button', className: 'books-btn danger',
+                    onClick: () => void doRemoveCategory(), disabled: status === 'loading',
+                  }, t('confirmDelete')),
+                ),
+              ),
               h('div', { className: 'books-cats-title' }, t('folderCategories')),
               folderCats.length === 0
                 ? h('div', { className: 'books-hint', style: { padding: '0 8px' } }, t('rootFolder'))
@@ -1635,13 +1668,13 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'books-badge small' }, libraryConfigured ? t('customBadge') : t('defaultBadge')),
               ),
             ),
-            msg && h('div', { className: 'books-msg' }, msg),
+            msg && h('div', { className: 'books-msg', role: 'status' }, msg),
             showSettings && h('div', { className: 'books-settings-box' },
               h('div', { style: { fontWeight: 600, marginBottom: 8 } }, t('setPath')),
               h('div', { className: 'books-hint' }, t('setPathHint')),
               h('div', { className: 'books-picker-row' },
                 h('div', { className: 'books-picker-path' + (pathDraft ? '' : ' empty') }, pathDraft || t('pickPlaceholder')),
-                h('button', { className: 'books-btn', onClick: () => void chooseFolder() }, t('pickFolder')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => void chooseFolder() }, t('pickFolder')),
               ),
               h('label', { className: 'books-check' },
                 h('input', { type: 'checkbox', checked: moveExisting, onChange: (e) => setMoveExisting(e.target.checked) }),
@@ -1649,9 +1682,9 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'books-hint' }, t('moveNote')),
               h('div', { style: { marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' } },
-                h('button', { className: 'books-btn', onClick: () => void savePath(), disabled: status === 'loading' }, t('save')),
-                libraryConfigured && h('button', { className: 'books-btn', onClick: () => void clearPath(), disabled: status === 'loading' }, t('clearLocation')),
-                h('button', { className: 'books-btn', onClick: () => { setShowSettings(false); setMsg(''); } }, t('cancel')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => void savePath(), disabled: status === 'loading' }, t('save')),
+                libraryConfigured && h('button', { type: 'button', className: 'books-btn', onClick: () => void clearPath(), disabled: status === 'loading' }, t('clearLocation')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => { setShowSettings(false); setMsg(''); } }, t('cancel')),
               ),
             ),
             showImport && h('div', { className: 'books-import-box' },
@@ -1663,8 +1696,8 @@ window.__ModuleLoader__.load({
                 onChange: (e) => { void doImport(e.target.files); },
               }),
               h('div', { style: { marginTop: 8, display: 'flex', gap: 8 } },
-                h('button', { className: 'books-btn', onClick: () => fileInputRef.current && fileInputRef.current.click(), disabled: status === 'loading' }, t('importAction')),
-                h('button', { className: 'books-btn', onClick: () => setShowImport(false) }, t('cancel')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => fileInputRef.current && fileInputRef.current.click(), disabled: status === 'loading' }, t('importAction')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => setShowImport(false) }, t('cancel')),
               ),
             ),
             categorizeBook && h('div', { className: 'books-settings-box' },
@@ -1673,13 +1706,13 @@ window.__ModuleLoader__.load({
               h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0' } },
                 customCats.length === 0
                   ? h('div', { className: 'books-hint' }, t('noCustomYet'))
-                  : customCats.map((c) => h('button', {
+                  : customCats.map((c) => h('button', { type: 'button',
                       key: c.id,
                       className: 'books-cat-chip' + (Array.isArray(categorizeBook.categories) && categorizeBook.categories.includes(c.id) ? ' on' : ''),
                       onClick: () => void toggleBookCategory(categorizeBook, c.id),
                     }, '\uD83C\uDFF7 ' + c.name)),
               ),
-              h('button', { className: 'books-btn', onClick: () => setCategorizeBook(null) }, t('close')),
+              h('button', { type: 'button', className: 'books-btn', onClick: () => setCategorizeBook(null) }, t('close')),
             ),
             deleteBook && h('div', { className: 'books-settings-box' },
               h('div', { style: { fontWeight: 600, marginBottom: 4 } }, t('deleteTitle').replace('{n}', deleteBook.title || t('untitled'))),
@@ -1706,11 +1739,11 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'books-del-warn' }, t('deleteWarn')),
               h('div', { style: { display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' } },
-                h('button', {
+                h('button', { type: 'button',
                   className: 'books-btn' + (deleteMode === 'file' ? ' danger' : ''),
                   onClick: () => void doDelete(), disabled: status === 'loading',
                 }, t('confirmDelete')),
-                h('button', { className: 'books-btn', onClick: () => setDeleteBook(null) }, t('cancel')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => setDeleteBook(null) }, t('cancel')),
               ),
             ),
             filtered.length === 0
@@ -1725,11 +1758,11 @@ window.__ModuleLoader__.load({
                         b.progress.ratio >= 1 ? t('finished') : t('progressBadge').replace('{n}', Math.round(b.progress.ratio * 100))),
                     ),
                     h('div', { className: 'books-card-actions' },
-                      h('button', {
+                      h('button', { type: 'button',
                         className: 'books-card-btn',
                         onClick: (e) => { e.stopPropagation(); setCategorizeBook(b); },
                       }, t('categorize')),
-                      h('button', {
+                      h('button', { type: 'button',
                         className: 'books-card-btn danger',
                         onClick: (e) => { e.stopPropagation(); openDelete(b); },
                       }, t('deleteBook')),
@@ -1745,7 +1778,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'books-reader-title' }, reader.title || t('untitled')),
             reader.author && h('div', { className: 'books-reader-author' }, reader.author),
             h('div', { className: 'books-bookbar' },
-              reader.mode !== 'images' && h('button', {
+              reader.mode !== 'images' && h('button', { type: 'button',
                 className: 'books-chapter-all' + (showSearch ? ' active' : ''),
                 onClick: () => setShowSearch((v) => !v),
               }, '🔍 ' + t('bookSearch')),
@@ -1753,7 +1786,7 @@ window.__ModuleLoader__.load({
                 [['auto', t('themeAuto')], ['paper', t('themePaper')], ['sepia', t('themeSepia')], ['night', t('themeNight')], ['dark', t('themeDark')]]
                   .map((pair) => {
                     const pal = THEMES[pair[0]];
-                    return h('button', {
+                    return h('button', { type: 'button',
                       key: pair[0],
                       title: pair[1],
                       className: 'books-theme-dot' + ((typo.theme || 'auto') === pair[0] ? ' active' : ''),
@@ -1773,7 +1806,7 @@ window.__ModuleLoader__.load({
                   onChange: (e) => setSearchQ(e.target.value),
                   onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); void doBookSearch(); } },
                 }),
-                h('button', { className: 'books-btn', onClick: () => void doBookSearch() }, t('bookSearch')),
+                h('button', { type: 'button', className: 'books-btn', onClick: () => void doBookSearch() }, t('bookSearch')),
               ),
               searchResult && h('div', { style: { marginTop: 8 } },
                 searchResult.matches && searchResult.matches.length === 0 && h('div', { className: 'books-hint' }, t('searchNoResults')),
@@ -1782,7 +1815,7 @@ window.__ModuleLoader__.load({
                 (searchResult.matches || []).map((m, i) => h('div', { key: i, className: 'books-search-result' },
                   h('span', { className: 'books-search-heading' }, m.heading || ('#' + (m.chapter + 1))),
                   h('span', { className: 'books-search-snippet' }, m.snippet),
-                  h('button', {
+                  h('button', { type: 'button',
                     className: 'books-search-jump',
                     onClick: () => {
                       setChapter(m.chapter); setVisibleCount(Math.max(12, m.chapter + 1));
@@ -1795,24 +1828,24 @@ window.__ModuleLoader__.load({
             ),
             reader.mode === 'images' && h(React.Fragment, null,
               h('div', { className: 'books-pager' },
-                h('button', {
+                h('button', { type: 'button',
                   className: 'books-btn',
                   disabled: pageNum <= 0,
                   onClick: () => setPageNum((v) => Math.max(0, v - 1)),
                 }, '‹ ' + t('prevPage')),
                 h('span', { className: 'books-page-label' },
                   t('pageOf').replace('{n}', pageNum + 1).replace('{total}', reader.pageCount || 0)),
-                h('button', {
+                h('button', { type: 'button',
                   className: 'books-btn',
                   disabled: pageNum >= (reader.pageCount || 1) - 1,
                   onClick: () => setPageNum((v) => Math.min((reader.pageCount || 1) - 1, v + 1)),
                 }, t('nextPage') + ' ›'),
-                h('button', {
+                h('button', { type: 'button',
                   className: 'books-btn',
                   disabled: pageZoom <= 0.5,
                   onClick: () => setPageZoom((v) => Math.max(0.4, +(v - 0.2).toFixed(2))),
                 }, t('zoomOut')),
-                h('button', {
+                h('button', { type: 'button',
                   className: 'books-btn',
                   disabled: pageZoom >= 4,
                   onClick: () => setPageZoom((v) => Math.min(4, +(v + 0.2).toFixed(2))),
@@ -1828,7 +1861,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'books-arrow-hint' }, t('arrowHint')),
             ),
             reader.mode !== 'images' && chapters.length > 1 && h('div', { className: 'books-chapterbar' },
-              h('button', {
+              h('button', { type: 'button',
                 className: 'books-chapter-all' + (wholeBook ? ' active' : ''),
                 onClick: () => {
                   setChapter(-1); setVisibleCount(12); setTextPage(0);
@@ -1851,7 +1884,7 @@ window.__ModuleLoader__.load({
               ),
             ),
             reader.mode !== 'images' && h('div', { className: 'books-typo-bar' },
-              h('button', {
+              h('button', { type: 'button',
                 className: 'books-chapter-all' + (showTypo ? ' active' : ''),
                 onClick: () => setShowTypo((v) => !v),
               }, 'Aa ' + t('typography')),
@@ -1865,7 +1898,7 @@ window.__ModuleLoader__.load({
                 + (layout.lines !== typo.lines || layout.chars !== typo.chars ? ' ' + t('typoLimited') : '')),
             ),
             reader.mode !== 'images' && h('div', { className: 'books-tts-bar' },
-              h('button', {
+              h('button', { type: 'button',
                 className: 'books-chapter-all' + (speaking ? ' active' : ''),
                 onClick: () => {
                   if (!speaking) startSpeech();
@@ -1873,7 +1906,7 @@ window.__ModuleLoader__.load({
                   else pauseSpeech();
                 },
               }, speaking ? (speechPaused ? '▶ ' + t('ttsResume') : '⏸ ' + t('ttsPause')) : '🔊 ' + t('ttsRead')),
-              h('button', { className: 'books-btn', disabled: !speaking, onClick: stopSpeech }, '⏹ ' + t('ttsStop')),
+              h('button', { type: 'button', className: 'books-btn', disabled: !speaking, onClick: stopSpeech }, '⏹ ' + t('ttsStop')),
               ttsVoices.length > 0 && h('select', {
                 className: 'books-typo-select',
                 value: tts.voice,
@@ -1906,7 +1939,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'books-typo-label' }, t('typoScope')),
                 h('div', { className: 'books-typo-presets' },
                   [['global', t('typoScopeGlobal')], ['book', t('typoScopeBook')]]
-                    .map((pair) => h('button', {
+                    .map((pair) => h('button', { type: 'button',
                       key: pair[0],
                       className: 'books-typo-preset' + (typoScope === pair[0] ? ' active' : ''),
                       onClick: () => {
@@ -1925,7 +1958,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'books-typo-label' }, t('typoPreset')),
                 h('div', { className: 'books-typo-presets' },
                   [['gov', t('typoGov')], ['comfort', t('typoComfort')], ['compact', t('typoCompact')], ['large', t('typoLarge')], ['auto', t('typoAuto')]]
-                    .map((pair) => h('button', {
+                    .map((pair) => h('button', { type: 'button',
                       key: pair[0],
                       className: 'books-typo-preset' + (typo.preset === pair[0] ? ' active' : ''),
                       onClick: () => applyPreset(pair[0]),
@@ -2038,7 +2071,7 @@ window.__ModuleLoader__.load({
               ),
             ),
             reader.mode !== 'images' && h('div', { className: 'books-pager' },
-              h('button', {
+              h('button', { type: 'button',
                 className: 'books-btn',
                 disabled: textPage <= 0,
                 onClick: () => {
@@ -2050,7 +2083,7 @@ window.__ModuleLoader__.load({
               }, '‹ ' + t('textPagerPrev')),
               h('span', { className: 'books-page-label' },
                 t('pageOf').replace('{n}', textPage + 1).replace('{total}', textPageCount)),
-              h('button', {
+              h('button', { type: 'button',
                 className: 'books-btn',
                 disabled: textPage >= textPageCount - 1,
                 onClick: () => {
@@ -2062,7 +2095,7 @@ window.__ModuleLoader__.load({
               }, t('textPagerNext') + ' ›'),
             ),
             reader.mode !== 'images' && h('div', { className: 'books-arrow-hint' }, t('arrowHint')),
-            reader.mode !== 'images' && wholeBook && remaining > 0 && h('button', {
+            reader.mode !== 'images' && wholeBook && remaining > 0 && h('button', { type: 'button',
               className: 'books-loadmore',
               onClick: () => setVisibleCount((v) => v + 12),
             }, t('loadMore').replace('{n}', remaining)),
