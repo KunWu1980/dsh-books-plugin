@@ -80,6 +80,10 @@ DRM 加密的书籍不支持。
 
 ## 版本更新
 
+### 1.3.4 — 2026-12-27
+- 🏛️ 新增**天一阁博物院·古籍数字化服务平台**适配器（`builtin:tyg`，`tianyige.js`）：匿名 API 检索（题名优先、无命中回退著者，支持简繁）、详情/分册/目录、逐页书影（按平台切片规则拼接）；来源下拉自动出现「天一阁博物院·古籍数字化服务平台」。
+- 配套新增 `stitch_grid.py`（Pillow 拼图）并加入 `files` 白名单；`sources.js` 的 `LOCAL_ADAPTERS` 与 `FALLBACK` 已登记 `tianyige`。
+
 ### 1.3.3 — 2026-12-25
 - **设计基线与可访问性**：只使用公开主题 token；辅助字号不低于 12px 并随宿主缩放；状态色不再作正文色；移除输入框 `outline:none` 保留键盘焦点环；所有按钮显式 `type="button"`；本地/在线模式切换补 `aria-pressed` 与分组；根节点随加载置 `aria-busy`；消息区 `role=status`、错误 `role=alert`。
 - **分类删除确认**：从原生 `window.confirm` 改为面板内 `alertdialog`（取消优先），并补中英文说明。
