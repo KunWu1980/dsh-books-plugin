@@ -27,8 +27,8 @@ const FALLBACK = {
   schema: 1,
   name: "dsh-library-sources",
   updatedAt: null,
-  count: 12,
-  activeCount: 11,
+  count: 14,
+  activeCount: 13,
   sources: [
     { id: "nlc", name: "国家图书馆·民国地方文献", region: "全国", category: "民国文献", priority: 0, status: "active", adapter: "builtin:nlc", capabilities: ["search", "browse", "page-image", "ocr-text"], rightsNote: "仅在线浏览，不下载、不落盘。" },
     { id: "jiangsu", name: "江苏省古籍数字资源平台", region: "江苏", category: "古籍", priority: 1, status: "active", adapter: "builtin:js", capabilities: ["browse", "search", "page-image"], adapterNote: "古书籍影像，单册直链逐页看图", rightsNote: "仅在线阅读，不下载、不落盘。" },
@@ -42,6 +42,8 @@ const FALLBACK = {
     { id: "hubei", name: "湖北省图书馆·湖北地方文献", region: "湖北", category: "地方志/年鉴/文史资料", priority: 1, status: "active", adapter: "builtin:hb", homepage: "http://data.library.hb.cn:8001/hbdfzzt/", capabilities: ["browse", "search", "page-image"], adapterNote: "省志/市县志/历代旧志/年鉴/文史资料，书影逐页翻阅", rightsNote: "仅在线阅读，不下载、不落盘。" },
     { id: "gansu", name: "甘肃省图书馆·古籍数字资源", region: "甘肃", category: "古籍/地方志/戏曲剧本", priority: 1, status: "active", adapter: "builtin:gs", homepage: "https://zszy.gslib.com.cn/ancient", capabilities: ["browse", "search", "page-image", "ocr-text"], adapterNote: "西北古籍善本/戏曲剧本/馆藏古籍逐页书影 + 馆藏古籍 OCR 文本；古籍普查 2.2 万条著录", rightsNote: "仅在线阅读，不下载、不落盘。" },
     { id: "tianyige", name: "天一阁博物院·古籍数字化服务平台", region: "浙江", category: "古籍/方志/家谱", priority: 1, status: "active", adapter: "builtin:tyg", homepage: "https://gj.tianyige.com.cn/", capabilities: ["browse", "search", "metadata", "page-image"], adapterNote: "天一阁博物院古籍数字化服务平台，匿名 API 检索/详情/分册/目录/逐页书影", rightsNote: "仅在线阅读，不下载、不落盘。" },
+    { id: "shanghai-museum", name: "上海博物馆·数字文物库（古籍碑帖）", region: "上海", category: "古籍/碑帖", priority: 2, status: "active", adapter: "builtin:sm", homepage: "https://www.shanghaimuseum.net/mu/frontend/pg/m/lib/index", capabilities: ["browse", "search", "metadata", "page-image"], adapterNote: "上海博物馆数字文物库「古籍碑帖」4033 件/套（古籍 495、碑帖 3538），匿名检索与单图浏览", rightsNote: "仅在线阅读，不下载、不落盘。" },
+    { id: "gugong", name: "故宫博物院·古籍（武英殿刻本等）", region: "北京", category: "古籍", priority: 2, status: "active", adapter: "builtin:gg", homepage: "https://www.dpm.org.cn/explore/ancients.html", capabilities: ["browse", "search", "metadata", "page-image"], adapterNote: "故宫博物院古籍频道八个栏目（武英殿刻本/元明清佳刻/明清抄本/地方志/宫中特藏/宫中档案/内府戏本/民族文字古籍），匿名检索与单图浏览", rightsNote: "仅在线阅读，不下载、不落盘。" },
   ],
 };
 
@@ -63,6 +65,8 @@ const LOCAL_ADAPTERS = {
   hubei: { adapter: "builtin:hb", status: "active" },
   gansu: { adapter: "builtin:gs", status: "active" },
   tianyige: { adapter: "builtin:tyg", status: "active" },
+  "shanghai-museum": { adapter: "builtin:sm", status: "active" },
+  gugong: { adapter: "builtin:gg", status: "active" },
 };
 
 // Older index snapshots spell Qinghai as `qinghai`; treat both as one source.

@@ -22,6 +22,8 @@ import * as gj from "./guji.js";
 import * as hb from "./hubei.js";
 import * as gs from "./gansu.js";
 import * as tyg from "./tianyige.js";
+import * as sm from "./shanghai.js";
+import * as gg from "./gugong.js";
 import * as sources from "./sources.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1643,6 +1645,74 @@ async function handleApi(request, state) {
 			});
 		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
 	}
+	if (p === "/api/books/sm/catalog" && method === "GET") {
+		try {
+			return jsonResponse(await sm.smCatalog(parseInt(url.searchParams.get("page") || "1", 10), parseInt(url.searchParams.get("rows") || "30", 10)));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/sm/search" && method === "GET") {
+		try {
+			return jsonResponse(await sm.smSearch(url.searchParams.get("q") || "", parseInt(url.searchParams.get("page") || "1", 10), parseInt(url.searchParams.get("rows") || "30", 10)));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/sm/meta" && method === "GET") {
+		try {
+			return jsonResponse(await sm.smBookMeta(url.searchParams.get("code") || ""));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/sm/page" && method === "GET") {
+		try {
+			return jsonResponse(await sm.smPage(url.searchParams.get("code") || "", url.searchParams.get("page") || 1));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/sm/image" && method === "GET") {
+		try {
+			const r = await sm.smImage(url.searchParams.get("file") || "");
+			if (!r.ok) return jsonResponse({ ok: false, error: r.error }, 400);
+			return new Response(r.bytes, {
+				status: 200,
+				headers: {
+					"content-type": r.type || "image/jpeg",
+					"cache-control": "public, max-age=86400",
+					"content-length": String(r.bytes.length),
+				},
+			});
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gg/catalog" && method === "GET") {
+		try {
+			return jsonResponse(await gg.ggCatalog(parseInt(url.searchParams.get("page") || "1", 10), parseInt(url.searchParams.get("rows") || "30", 10)));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gg/search" && method === "GET") {
+		try {
+			return jsonResponse(await gg.ggSearch(url.searchParams.get("q") || "", parseInt(url.searchParams.get("page") || "1", 10), parseInt(url.searchParams.get("rows") || "30", 10)));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gg/meta" && method === "GET") {
+		try {
+			return jsonResponse(await gg.ggBookMeta(url.searchParams.get("id") || ""));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gg/page" && method === "GET") {
+		try {
+			return jsonResponse(await gg.ggPage(url.searchParams.get("id") || "", url.searchParams.get("page") || 1));
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
+	if (p === "/api/books/gg/image" && method === "GET") {
+		try {
+			const r = await gg.ggImage(url.searchParams.get("file") || "");
+			if (!r.ok) return jsonResponse({ ok: false, error: r.error }, 400);
+			return new Response(r.bytes, {
+				status: 200,
+				headers: {
+					"content-type": r.type || "image/jpeg",
+					"cache-control": "public, max-age=86400",
+					"content-length": String(r.bytes.length),
+				},
+			});
+		} catch (e) { return jsonResponse({ ok: false, error: String(e?.message || e) }, 400); }
+	}
 	return jsonResponse({ ok: false, error: "Unknown route" }, 404);
 }
 
@@ -1709,7 +1779,7 @@ export function apply(ctx) {
 			if (registered || stopped) return true;
 			const connection = ctx.get("connection");
 			if (!connection?.fetch?.register) return false;
-			const routes = ["bootstrap", "status", "list", "read", "page", "config", "import", "categories", "delete", "progress", "search", "sources", "tts", "tts/voices", "nlc/catalog", "nlc/search", "nlc/meta", "nlc/page", "nlc/image", "gd/catalog", "gd/search", "gd/meta", "gd/page", "sx/catalog", "sx/search", "sx/meta", "sx/page", "sx/image", "js/catalog", "js/search", "js/meta", "js/page", "js/image", "hn/catalog", "hn/search", "hn/meta", "hn/page", "hn/image", "bt/catalog", "bt/search", "bt/meta", "bt/page", "bt/image", "qh/catalog", "qh/search", "qh/meta", "qh/page", "qh/image", "gj/catalog", "gj/search", "gj/meta", "gj/page", "gj/image", "hb/catalog", "hb/search", "hb/meta", "hb/page", "hb/image", "gs/catalog", "gs/search", "gs/meta", "gs/page", "gs/image", "tyg/catalog", "tyg/search", "tyg/meta", "tyg/page", "tyg/image"].map((name) =>
+			const routes = ["bootstrap", "status", "list", "read", "page", "config", "import", "categories", "delete", "progress", "search", "sources", "tts", "tts/voices", "nlc/catalog", "nlc/search", "nlc/meta", "nlc/page", "nlc/image", "gd/catalog", "gd/search", "gd/meta", "gd/page", "sx/catalog", "sx/search", "sx/meta", "sx/page", "sx/image", "js/catalog", "js/search", "js/meta", "js/page", "js/image", "hn/catalog", "hn/search", "hn/meta", "hn/page", "hn/image", "bt/catalog", "bt/search", "bt/meta", "bt/page", "bt/image", "qh/catalog", "qh/search", "qh/meta", "qh/page", "qh/image", "gj/catalog", "gj/search", "gj/meta", "gj/page", "gj/image", "hb/catalog", "hb/search", "hb/meta", "hb/page", "hb/image", "gs/catalog", "gs/search", "gs/meta", "gs/page", "gs/image", "tyg/catalog", "tyg/search", "tyg/meta", "tyg/page", "tyg/image", "sm/catalog", "sm/search", "sm/meta", "sm/page", "sm/image", "gg/catalog", "gg/search", "gg/meta", "gg/page", "gg/image"].map((name) =>
 				connection.fetch.register({
 					path: "/api/books/" + name,
 					methods: ["GET", "POST"],
