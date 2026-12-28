@@ -8,6 +8,7 @@ import { withLocalAdapters } from "../sources.js";
 import { gjImage } from "../guji.js";
 import { qhImage } from "../qinghai.js";
 import { nlcImage } from "../nlc.js";
+import { szmImage } from "../suzhou.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -25,6 +26,9 @@ test("host registers every route a built-in adapter needs", () => {
   }
   for (const ns of ["nlc", "sx", "js", "hn", "bt", "qh"]) {
     assert.ok(names.includes(`${ns}/catalog`), `missing route ${ns}/catalog`);
+  }
+  for (const verb of ["catalog", "search", "meta", "page", "image"]) {
+    assert.ok(names.includes(`szm/${verb}`), `missing route szm/${verb}`);
   }
   assert.equal(new Set(names).size, names.length, "duplicate route registrations");
 
@@ -57,5 +61,7 @@ test("image proxies refuse foreign hosts", async () => {
   assert.equal((await gjImage("http://evil.example/x.jpg")).ok, false);
   assert.equal((await qhImage("http://evil.example/x.jpg")).ok, false);
   assert.equal((await gjImage("https://read.nlc.cn.evil.example/img1/img892/X_00001.jpg")).ok, false);
+  assert.equal((await szmImage("https://evil.example/x.jpg")).ok, false);
+  assert.equal((await szmImage("https://file.szmuseum.com/ThumbCover/a.JPG")).ok, false);
   await assert.rejects(() => nlcImage("../../etc/passwd"));
 });

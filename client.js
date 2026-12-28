@@ -97,6 +97,8 @@ window.__ModuleLoader__.load({
       smDisclaimer: '资源来自上海博物馆数字文物库公开数据，仅供在线阅读，版权归原权利方所有。',
       ggHint: '故宫博物院 · 古籍频道（武英殿刻本等八个栏目，藏品检索与单图展示）',
       ggDisclaimer: '资源来自故宫博物院公开数字资源，仅供在线阅读，版权归原权利方所有。',
+      szmHint: '苏州博物馆 · 古籍图书馆（苏博云书斋，古籍 53 种 + 家谱 90 种，逐页书影）',
+      szmDisclaimer: '资源来自苏州博物馆公开数字资源，仅供在线阅读，版权归原权利方所有。',
       qhNoVolume: '该书暂无页面可读。',
       // Multi-library source switcher (from dsh-library-sources weekly index)
       libSources: '图书馆源', libSourcesHint: '来源：各馆公开数字资源索引 · {d} 更新',
@@ -200,6 +202,8 @@ window.__ModuleLoader__.load({
       smDisclaimer: 'Data from the Shanghai Museum Digital Collection public catalog, for online viewing only; copyright remains with the respective rights holders.',
       ggHint: 'The Palace Museum · Ancient Books (eight categories such as Wuyingdian editions; collection search and single-image view)',
       ggDisclaimer: 'Data from The Palace Museum public digital collections, for online viewing only; copyright remains with the respective rights holders.',
+      szmHint: 'Suzhou Museum · Ancient Books Library (Subo Cloud Study: 53 ancient books + 90 genealogies, page-image reading)',
+      szmDisclaimer: 'Resources come from the Suzhou Museum public digital collections, for online reading only; copyright remains with the respective rights holders.',
       qhNoVolume: 'No readable pages in this book yet.',
       // Multi-library source switcher (from dsh-library-sources weekly index)
       libSources: 'Library sources', libSourcesHint: 'From the public-library index · updated {d}',
@@ -694,6 +698,7 @@ window.__ModuleLoader__.load({
       const isTyg = (sid = libSourceId) => sid === 'tianyige' || String(sid).startsWith('tyg');
       const isSm = (sid = libSourceId) => sid === 'shanghai-museum' || String(sid).startsWith('sm');
       const isGg = (sid = libSourceId) => sid === 'gugong' || String(sid).startsWith('gg');
+      const isSzm = (sid = libSourceId) => sid === 'suzhou-museum' || String(sid).startsWith('szm');
 
       const nlcCatalog = React.useCallback(async (sourceOverride) => {
         setNlcLoading(true); setNlcStatus('loading'); setNlcBook(null);
@@ -723,7 +728,9 @@ window.__ModuleLoader__.load({
                                 ? await api('sm/catalog?page=1&rows=30')
                                 : isGg(sid)
                                   ? await api('gg/catalog?page=1&rows=30')
-                                  : await api('nlc/catalog?page=1&rows=30');
+                                  : isSzm(sid)
+                                    ? await api('szm/catalog?page=1&rows=30')
+                                    : await api('nlc/catalog?page=1&rows=30');
           setNlcList(data.books || []); setNlcTotal(data.total || 0); setNlcStatus('idle');
         } catch (e) { setNlcStatus('error'); setErrorText(String(e && e.message || e)); }
         finally { setNlcLoading(false); }
@@ -768,7 +775,9 @@ window.__ModuleLoader__.load({
                                 ? await api('sm/search?q=' + encodeURIComponent(q) + '&page=1&rows=30')
                                 : isGg()
                                   ? await api('gg/search?q=' + encodeURIComponent(q) + '&page=1&rows=30')
-                                  : await api('nlc/search?q=' + encodeURIComponent(q) + '&page=1&rows=40');
+                                  : isSzm()
+                                    ? await api('szm/search?q=' + encodeURIComponent(q) + '&page=1&rows=30')
+                                    : await api('nlc/search?q=' + encodeURIComponent(q) + '&page=1&rows=40');
           setNlcList(data.books || []); setNlcTotal(data.total || 0); setNlcStatus('idle');
         } catch (e) { setNlcStatus('error'); setErrorText(String(e && e.message || e)); }
         finally { setNlcLoading(false); }
@@ -801,7 +810,9 @@ window.__ModuleLoader__.load({
                                 ? await api('sm/meta?code=' + encodeURIComponent(book.id || book.code || ''))
                                 : isGg()
                                   ? await api('gg/meta?id=' + encodeURIComponent(book.id || ''))
-                                  : await api('nlc/meta?sourceId=' + encodeURIComponent(book.sourceId) + '&volume=' + encodeURIComponent(book.volume || '001'));
+                                  : isSzm()
+                                    ? await api('szm/meta?id=' + encodeURIComponent(book.id || ''))
+                                    : await api('nlc/meta?sourceId=' + encodeURIComponent(book.sourceId) + '&volume=' + encodeURIComponent(book.volume || '001'));
           setNlcBook({
             sourceId: book.sourceId, treeId: book.treeId || '',
             wholeId: book.wholeId || '',
@@ -852,7 +863,9 @@ window.__ModuleLoader__.load({
                                 ? await api('sm/page?code=' + encodeURIComponent(nlcBook.id) + '&page=' + target)
                                 : isGg()
                                   ? await api('gg/page?id=' + encodeURIComponent(nlcBook.id) + '&page=' + target)
-                                  : await api('nlc/page?sourceId=' + encodeURIComponent(nlcBook.sourceId)
+                                  : isSzm()
+                                    ? await api('szm/page?id=' + encodeURIComponent(nlcBook.id) + '&page=' + target)
+                                    : await api('nlc/page?sourceId=' + encodeURIComponent(nlcBook.sourceId)
                           + '&volume=' + encodeURIComponent(nlcBook.volume) + '&page=' + target);
           setNlcPageData({ filePath: data.filePath || '', text: data.text || '' });
         } catch (e) { setErrorText(String(e && e.message || e)); }
@@ -1498,7 +1511,7 @@ window.__ModuleLoader__.load({
               h('span', { style: { fontSize: 12, color: C.muted, marginRight: 4 } }, t('libSources') + ':'),
               libSources.map((s) => {
                 // Locally installed adapters can make a stale index entry readable.
-                const localAdapters = { nlc: true, guangdong: true, shaanxi: true, jiangsu: true, hunan: true, baotu: true, qinhai: true, 'nlc-guji': true, hubei: true, gansu: true, tianyige: true, 'shanghai-museum': true, gugong: true };
+                const localAdapters = { nlc: true, guangdong: true, shaanxi: true, jiangsu: true, hunan: true, baotu: true, qinhai: true, 'nlc-guji': true, hubei: true, gansu: true, tianyige: true, 'shanghai-museum': true, gugong: true, 'suzhou-museum': true };
                 const ready = (s.adapter && s.adapter !== 'none') || Boolean(localAdapters[s.id]);
                 const health = s.health && typeof s.health.ok === 'boolean' ? s.health.ok : null;
                 const streak = s.health && Number.isFinite(s.health.okStreak) && s.health.okStreak > 0 ? s.health.okStreak : 0;
@@ -1552,6 +1565,7 @@ window.__ModuleLoader__.load({
                           : isTyg() ? t('tygHint')
                           : isSm() ? t('smHint')
                           : isGg() ? t('ggHint')
+                          : isSzm() ? t('szmHint')
                           : isGj() ? t('gjHint')
                           : t('nlcHint')),
             h('div', { className: 'books-nlc-disclaimer' },
@@ -1564,6 +1578,7 @@ window.__ModuleLoader__.load({
                           : isTyg() ? t('tygDisclaimer')
                           : isSm() ? t('smDisclaimer')
                           : isGg() ? t('ggDisclaimer')
+                          : isSzm() ? t('szmDisclaimer')
                           : isGj() ? t('gjDisclaimer')
                           : t('nlcDisclaimer')),
             nlcBook
@@ -1589,6 +1604,7 @@ window.__ModuleLoader__.load({
                       : isTyg() ? '/api/books/tyg/image?file=' + encodeURIComponent(nlcPageData.filePath)
                       : isSm() ? '/api/books/sm/image?file=' + encodeURIComponent(nlcPageData.filePath)
                       : isGg() ? '/api/books/gg/image?file=' + encodeURIComponent(nlcPageData.filePath)
+                      : isSzm() ? '/api/books/szm/image?file=' + encodeURIComponent(nlcPageData.filePath)
                         : isGj() ? '/api/books/gj/image?file=' + encodeURIComponent(nlcPageData.filePath)
                         : (isBt() ? '/api/books/bt/image?file='
                         : isJs() ? '/api/books/js/image?file='

@@ -1,6 +1,6 @@
 {
   "name": "dsh-books-plugin",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,6 +28,7 @@
     "tianyige.js",
     "shanghai.js",
     "gugong.js",
+    "suzhou.js",
     "stitch_grid.py",
     "sources.js",
     "sources-index.json",
