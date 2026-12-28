@@ -235,7 +235,7 @@ window.__ModuleLoader__.load({
     };
 
     const STYLES = `
-      .books-root{height:100%;box-sizing:border-box;background:${C.bg};color:${C.text};display:flex;flex-direction:column;font-size:max(12px,1em);}
+      .books-root{height:100%;box-sizing:border-box;background:${C.bg};color:${C.text};display:flex;flex-direction:column;font-size:max(12px,1em);position:relative;}
       .books-mode-tabs{display:flex;gap:2px;padding:2px;background:${C.layer1};border-radius:8px;}
       .books-mode-tab{padding:5px 12px;border:none;border-radius:6px;background:transparent;color:${C.muted};font-size:13px;cursor:pointer;white-space:nowrap;}
       .books-mode-tab.active{background:${C.brand};color:${C.bg};font-weight:600;}
@@ -263,7 +263,8 @@ window.__ModuleLoader__.load({
       .books-nlc-page-img{max-width:100%;width:100%;border:1px solid ${C.border};border-radius:6px;background:${C.layer2};}
       .books-nlc.nlc-reading{display:flex;flex-direction:column;min-height:0;gap:0;}
       .books-nlc-page-wrap.nlc-reading{flex:1;min-height:0;gap:6px;overflow:hidden;}
-      .books-nlc-reader-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;flex:none;}
+      .books-nlc-reader-bar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;flex:none;position:relative;}
+      .books-nlc-reader-bar > .books-btn{position:absolute;right:0;}
       .books-nlc-reader-bar .books-pager{margin:0;}
       .books-nlc-image-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;}
       .books-nlc-page-wrap.nlc-reading .books-nlc-page-img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;}
@@ -298,8 +299,8 @@ window.__ModuleLoader__.load({
       .books-reader-bar .books-chapter-select{flex:1;min-width:0;max-width:100%;}
       .books-head.reading{padding:8px 16px;}
       .books-head.reading .books-title{font-size:15px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-      .books-drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;}
-      .books-drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);z-index:61;background:${C.bg};color:${C.text};border-left:1px solid ${C.border};box-shadow:-8px 0 28px rgba(0,0,0,.18);display:flex;flex-direction:column;}
+      .books-drawer-overlay{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:60;}
+      .books-drawer{position:absolute;top:0;right:0;bottom:0;width:min(460px,100%);z-index:61;background:${C.bg};color:${C.text};border-left:1px solid ${C.border};box-shadow:-8px 0 28px rgba(0,0,0,.18);display:flex;flex-direction:column;}
       .books-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid ${C.border};flex:none;}
       .books-drawer-body{padding:12px 16px 24px;overflow:auto;flex:1;min-height:0;}
       .books-drawer-section{margin-bottom:18px;}
@@ -307,7 +308,7 @@ window.__ModuleLoader__.load({
       .books-drawer .books-typo-panel{border:none;background:transparent;padding:0;margin:0;}
       .books-drawer .books-tts-bar,.books-drawer .books-bookbar{margin-bottom:0;}
       .books-drawer .books-search-box{margin-bottom:0;}
-      .books-focus-exit{position:fixed;top:10px;right:14px;z-index:70;}
+      .books-focus-exit{position:absolute;bottom:12px;right:12px;z-index:55;opacity:.92;}
       .books-chapterbar{display:flex;gap:8px;align-items:center;margin-bottom:18px;flex-wrap:wrap;}
       .books-chapter-select{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;max-width:420px;cursor:pointer;}
       .books-chapter-select:focus{border-color:${C.brand};}
@@ -932,18 +933,22 @@ window.__ModuleLoader__.load({
         void nlcLoadPage(same ? want : 1);
       }, [nlcBook, nlcLoadPage]);
 
-      // Left/Right arrow keys flip pages: image mode flips one scanned page,
-      // text mode scrolls one screen-height page inside the text viewport.
+      // Arrow keys flip pages for every reading mode: Left/Up = previous page,
+      // Right/Down = next page. Local text mode scrolls one screen-height page
+      // inside the text viewport; local image mode flips one scanned page.
       React.useEffect(() => {
         if (!reader) return;
         const isImages = reader.mode === 'images';
         const total = isImages ? Math.max(1, reader.pageCount || 1) : Math.max(1, textPageCount);
         const onKey = (e) => {
-          const tag = ((e.target && e.target.tagName) || '').toLowerCase();
+          const target = e.target;
+          const tag = ((target && target.tagName) || '').toLowerCase();
           if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          if (target && target.isContentEditable) return;
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
           let dir = 0;
-          if (e.key === 'ArrowLeft') dir = -1;
-          else if (e.key === 'ArrowRight') dir = 1;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') dir = -1;
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') dir = 1;
           else return;
           e.preventDefault();
           if (isImages) {
@@ -960,6 +965,29 @@ window.__ModuleLoader__.load({
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
       }, [reader, textPageCount]);
+
+      // Online library reading: the same arrow keys drive the page loader.
+      React.useEffect(() => {
+        if (!nlcBook) return undefined;
+        const onKey = (e) => {
+          const target = e.target;
+          const tag = ((target && target.tagName) || '').toLowerCase();
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          if (target && target.isContentEditable) return;
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          let dir = 0;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') dir = -1;
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') dir = 1;
+          else return;
+          e.preventDefault();
+          if (nlcPageLoading) return;
+          const total = Math.max(1, nlcBook.pageCount || 1);
+          const next = Math.max(1, Math.min(total, nlcPageNo + dir));
+          if (next !== nlcPageNo) void nlcLoadPage(next);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [nlcBook, nlcPageNo, nlcPageLoading, nlcLoadPage]);
 
       // Measure the available text area and turn the typography preference
       // into concrete pixel metrics (font size, line height, page box).
