@@ -1,6 +1,6 @@
 {
   "name": "dsh-books-plugin",
-  "version": "1.3.9",
+  "version": "1.3.10",
   "private": true,
   "type": "module",
   "scripts": {
@@ -48,5 +48,13 @@
       "immediately": true,
       "inject": []
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KunWu1980/dsh-books-plugin.git"
+  },
+  "homepage": "https://github.com/KunWu1980/dsh-books-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/KunWu1980/dsh-books-plugin/issues"
   }
 }
