@@ -166,3 +166,5 @@ DRM 加密的书籍不支持。
 ## 许可
 
 插件自身代码采用 MIT 许可（见 [LICENSE](LICENSE)）。其 Python 依赖（pypdf / ebooklib / mobi / PyMuPDF / python-docx / olefile / pywin32 等）各有独立许可，使用前请自行查阅；部分依赖为 copyleft 许可，本地个人使用通常无碍。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
