@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
       categorizeFor: '为《{n}》选择分类', noCustomYet: '还没有自定义分类。',
       renameCategory: '重命名分类', saveName: '保存名称',
       categoryHint: '自定义分类由你管理；📁 分类根据书库中的文件夹自动生成。',
-      arrowHint: '提示：阅读时按 ← / → 键翻页。',
+      arrowHint: '提示：阅读时按 ← / → 或 ↑ / ↓ 键翻页。',
       textPagerPrev: '上一页', textPagerNext: '下一页',
       loadMore: '加载更多（还有 {n} 章）', chapterLabel: '跳转章节',
       deleteCategory: '删除分类',
@@ -137,7 +137,7 @@ window.__ModuleLoader__.load({
       categorizeFor: 'Choose categories for "{n}"', noCustomYet: 'No custom categories yet.',
       renameCategory: 'Rename category', saveName: 'Save name',
       categoryHint: 'Custom categories are managed by you; 📁 categories are generated from folders in the library.',
-      arrowHint: 'Tip: press ← / → to flip pages while reading.',
+      arrowHint: 'Tip: press ← / → or ↑ / ↓ to flip pages while reading.',
       textPagerPrev: 'Prev page', textPagerNext: 'Next page',
       loadMore: 'Load more ({n} chapters left)', chapterLabel: 'Jump to chapter',
       deleteCategory: 'Delete category',
@@ -279,7 +279,7 @@ window.__ModuleLoader__.load({
       .books-btn.danger:hover{background:${C.error};color:${C.bg};}
       .books-btn:disabled{opacity:.5;cursor:not-allowed;}
       .books-body{flex:1;overflow:auto;padding:16px 20px;}
-      .books-body.reading{overflow:hidden;padding:8px 16px 12px;display:flex;flex-direction:column;min-height:0;}
+      .books-body.reading{overflow:hidden;padding:8px 16px 6px;display:flex;flex-direction:column;min-height:0;}
       .books-toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
       .books-input{border:1px solid ${C.border};background:${C.layer1};color:${C.text};border-radius:6px;padding:6px 10px;font-size:13px;min-width:220px;}
       .books-input:focus{border-color:${C.brand};}
@@ -294,7 +294,7 @@ window.__ModuleLoader__.load({
       .books-reader{max-width:760px;width:100%;height:100%;flex:1;margin:0 auto;display:flex;flex-direction:column;min-height:0;}
       .books-reader-title{font-size:22px;font-weight:600;margin-bottom:4px;}
       .books-reader-author{font-size:13px;color:${C.muted};margin-bottom:16px;}
-      .books-reader-bar{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;flex:none;}
+      .books-reader-bar{display:flex;gap:8px;align-items:center;margin-bottom:4px;flex-wrap:wrap;flex:none;}
       .books-reader-bar .books-pager{margin:0;}
       .books-reader-bar .books-chapter-select{flex:1;min-width:0;max-width:100%;}
       .books-head.reading{padding:8px 16px;}
@@ -314,7 +314,7 @@ window.__ModuleLoader__.load({
       .books-chapter-select:focus{border-color:${C.brand};}
       .books-chapter-all{border:1px solid ${C.border};background:${C.layer1};color:${C.muted};border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap;}
       .books-chapter-all.active{border-color:${C.brand};color:${C.brand};}
-      .books-loadmore{display:block;margin:16px auto;padding:8px 18px;border:1px solid ${C.border};background:${C.layer1};color:${C.brand};border-radius:6px;font-size:13px;cursor:pointer;}
+      .books-loadmore{display:block;margin:6px auto;padding:5px 14px;border:1px solid ${C.border};background:${C.layer1};color:${C.brand};border-radius:6px;font-size:12px;cursor:pointer;}
       .books-loadmore:hover{border-color:${C.brand};}
       .books-text-frame{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;}
       .books-text-viewport{width:100%;height:100%;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;border:1px solid ${C.border};border-radius:8px;background:${C.layer1};padding:0 24px;box-sizing:border-box;}
@@ -354,7 +354,9 @@ window.__ModuleLoader__.load({
       .books-check{display:flex;align-items:center;gap:6px;margin:10px 0;font-size:13px;color:${C.muted};cursor:pointer;}
       .books-badge.small{font-size:12px;padding:0 5px;margin-left:6px;}
       .books-msg{font-size:12px;color:${C.brand};margin-top:8px;}
-      .books-pager{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 14px;}
+      .books-pager{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:4px 0 6px;}
+      .books-pager .books-btn{padding:3px 10px;font-size:12px;}
+      .books-arrow-hint-inline{font-size:12px;color:${C.faint};line-height:1.5;white-space:nowrap;}
       .books-page-label{font-size:13px;color:${C.muted};min-width:110px;text-align:center;}
       .books-page-frame{flex:1;min-height:0;border:1px solid ${C.border};background:${C.layer1};border-radius:8px;padding:10px;text-align:center;overflow:auto;}
       .books-page-img{max-width:100%;height:auto;display:block;margin:0 auto;box-shadow:0 2px 10px rgba(0,0,0,.25);}
@@ -1958,21 +1960,21 @@ window.__ModuleLoader__.load({
                 disabled: pageZoom <= 0.5,
                 onClick: () => setPageZoom((v) => Math.max(0.4, +(v - 0.2).toFixed(2))),
               }, t('zoomOut')),
-              h('button', { type: 'button',
-                className: 'books-btn',
-                disabled: pageZoom >= 4,
-                onClick: () => setPageZoom((v) => Math.min(4, +(v + 0.2).toFixed(2))),
-              }, t('zoomIn')),
-            ),
-            reader.mode === 'images' && h('div', { className: 'books-page-frame' },
+          h('button', { type: 'button',
+            className: 'books-btn',
+            disabled: pageZoom >= 4,
+            onClick: () => setPageZoom((v) => Math.min(4, +(v + 0.2).toFixed(2))),
+          }, t('zoomIn')),
+          h('span', { className: 'books-arrow-hint-inline' }, t('arrowHint')),
+        ),
+        reader.mode === 'images' && h('div', { className: 'books-page-frame' },
               h('img', {
                 className: 'books-page-img',
                 src: '/api/books/page?id=' + encodeURIComponent(reader.id || '') + '&page=' + pageNum + '&zoom=' + pageZoom,
                 alt: t('pageOf').replace('{n}', pageNum + 1).replace('{total}', reader.pageCount || 0),
               }),
             ),
-            reader.mode === 'images' && h('div', { className: 'books-arrow-hint' }, t('arrowHint')),
-            reader.mode !== 'images' && h('div', {
+        reader.mode !== 'images' && h('div', {
               className: 'books-text-frame',
               ref: textFrameRef,
               style: (() => {
@@ -2024,7 +2026,7 @@ window.__ModuleLoader__.load({
                 ),
               ),
             ),
-            reader.mode !== 'images' && h('div', { className: 'books-pager' },
+        reader.mode !== 'images' && !focusActive && h('div', { className: 'books-pager' },
               h('button', { type: 'button',
                 className: 'books-btn',
                 disabled: textPage <= 0,
@@ -2037,19 +2039,19 @@ window.__ModuleLoader__.load({
               }, '‹ ' + t('textPagerPrev')),
               h('span', { className: 'books-page-label' },
                 t('pageOf').replace('{n}', textPage + 1).replace('{total}', textPageCount)),
-              h('button', { type: 'button',
-                className: 'books-btn',
-                disabled: textPage >= textPageCount - 1,
+          h('button', { type: 'button',
+            className: 'books-btn',
+            disabled: textPage >= textPageCount - 1,
                 onClick: () => {
                   const next = Math.min(textPageCount - 1, textPage + 1);
                   setTextPage(next);
                   const vp = textViewportRef.current;
                   if (vp) vp.scrollTo({ top: next * vp.clientHeight, behavior: 'smooth' });
-                },
-              }, t('textPagerNext') + ' ›'),
-            ),
-            reader.mode !== 'images' && h('div', { className: 'books-arrow-hint' }, t('arrowHint')),
-            reader.mode !== 'images' && wholeBook && remaining > 0 && h('button', { type: 'button',
+            },
+          }, t('textPagerNext') + ' ›'),
+          h('span', { className: 'books-arrow-hint-inline' }, t('arrowHint')),
+        ),
+        reader.mode !== 'images' && wholeBook && remaining > 0 && h('button', { type: 'button',
               className: 'books-loadmore',
               onClick: () => setVisibleCount((v) => v + 12),
             }, t('loadMore').replace('{n}', remaining)),
